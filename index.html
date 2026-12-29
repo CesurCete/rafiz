@@ -438,14 +438,14 @@
 
         <div class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-500 flex items-start gap-2">
           <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i>
-          <span>Seçili tarih aralığı ve filtre durumu bildirime otomatik eklenir. Bu prototip henüz bir sunucuya bağlı olmadığından not tarayıcına kaydedilir ve paylaşman için kopyalanabilir özet oluşturulur.</span>
+          <span>Seçili tarih aralığı ve filtre durumu bildirime otomatik eklenir. Formspree bağlantısı aktifse doğrudan proje sahibine iletilir; aksi halde tarayıcına kaydedilir.</span>
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-1">
           <button id="fbCancelBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 transition">Vazgeç</button>
-          <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-teal-600 text-white hover:bg-teal-700 transition shadow-sm">
+          <button id="fbSubmitBtn" type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-60 transition shadow-sm">
             <i data-lucide="send" class="w-4 h-4"></i>
-            <span>Gönder / Kaydet</span>
+            <span id="fbSubmitLabel">Gönder / Kaydet</span>
           </button>
         </div>
       </form>
@@ -456,8 +456,8 @@
           <i data-lucide="check-circle-2" class="w-6 h-6"></i>
         </div>
         <div class="space-y-1">
-          <h3 class="text-base font-extrabold text-slate-900">Teşekkürler, notun kaydedildi!</h3>
-          <p class="text-xs text-slate-500">Aşağıdaki özet metni kopyalayıp WhatsApp veya e-posta üzerinden proje sahibine iletebilirsin.</p>
+          <h3 id="fbSuccessTitle" class="text-base font-extrabold text-slate-900">Teşekkürler, bildirimin alındı!</h3>
+          <p id="fbSuccessDesc" class="text-xs text-slate-500">Geri bildirimin doğrudan iletildi. İstersen aşağıdaki özeti kopyalayıp saklayabilirsin.</p>
         </div>
         <pre id="fbSummaryPreview" class="text-left text-[11px] bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-700 whitespace-pre-wrap break-words font-mono max-h-40 overflow-y-auto"></pre>
         <div class="flex flex-wrap items-center justify-center gap-2">
@@ -1556,7 +1556,16 @@
         showToast('Örnek sepet yüklendi.');
       });
 
-      // --- Geri Bildirim / Hata Bildir ---
+      // --- Geri Bildirim / Hata Bildir (Formspree Bağlantılı) ---
+      // Formspree'den aldığın kendi form adresini aşağıya yapıştır:
+      // Örn: 'https://formspree.io/f/xyzwabcd'
+      const FORMSPREE_ENDPOINT = 'https://formspree.io/f/mnpvwopp';
+
+      function isFormspreeConfigured() {
+        return FORMSPREE_ENDPOINT.startsWith('https://formspree.io/f/') &&
+          !FORMSPREE_ENDPOINT.includes('BURAYA_FORM_ID');
+      }
+
       let fbState = {
         type: 'Genel Öneri',
         rating: null,
@@ -1719,7 +1728,7 @@
         });
       });
 
-      document.getElementById('feedbackForm').addEventListener('submit', (e) => {
+      document.getElementById('feedbackForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const msg = document.getElementById('fbMessageInput').value.trim();
         if (!msg) {
@@ -1744,10 +1753,63 @@
           timestamp: new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })
         };
 
+        const submitBtn = document.getElementById('fbSubmitBtn');
+        const submitLabel = document.getElementById('fbSubmitLabel');
+        submitBtn.disabled = true;
+        submitLabel.textContent = 'Gönderiliyor...';
+
+        let sentOnline = false;
+        let sendError = false;
+
+        if (isFormspreeConfigured()) {
+          try {
+            const res = await fetch(FORMSPREE_ENDPOINT, {
+              method: 'POST',
+              headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                bildirim_turu: entry.type,
+                puan: entry.rating ? `${entry.rating}/5` : 'Belirtilmedi',
+                gonderen: entry.contact || 'Anonim',
+                mesaj: entry.message,
+                baglam: entry.context,
+                tarih: entry.timestamp,
+                sayfa: window.location.href
+              })
+            });
+            if (res.ok) {
+              sentOnline = true;
+            } else {
+              sendError = true;
+            }
+          } catch (err) {
+            sendError = true;
+          }
+        }
+
+        // Her durumda yerel yedek olarak tarayıcıya kaydet
         fbState.entries.unshift(entry);
         saveFeedbackEntries();
         updateFbSavedCount();
         fbState.lastSummary = formatEntryText(entry);
+
+        const titleEl = document.getElementById('fbSuccessTitle');
+        const descEl = document.getElementById('fbSuccessDesc');
+        if (sentOnline) {
+          titleEl.textContent = 'Teşekkürler, bildirimin gönderildi!';
+          descEl.textContent = 'Geri bildirimin proje sahibine e-posta olarak iletildi ve yedeği tarayıcına kaydedildi.';
+          showToast('Geri bildirimin başarıyla gönderildi!');
+        } else if (sendError) {
+          titleEl.textContent = 'Çevrimiçi gönderim başarısız, yerel kaydedildi';
+          descEl.textContent = 'İnternet veya servis hatası nedeniyle doğrudan iletilemedi. Aşağıdaki metni kopyalayıp paylaşabilirsin.';
+          showToast('Sunucuya ulaşılamadı, not tarayıcıya kaydedildi.');
+        } else {
+          titleEl.textContent = 'Teşekkürler, notun tarayıcıya kaydedildi!';
+          descEl.textContent = 'Formspree adresi henüz tanımlanmadığı için özet metni kopyalayıp WhatsApp veya e-posta ile iletebilirsin.';
+          showToast('Geri bildirimin kaydedildi.');
+        }
 
         document.getElementById('fbSummaryPreview').textContent = fbState.lastSummary;
         document.getElementById('feedbackForm').classList.add('hidden');
@@ -1757,8 +1819,10 @@
         document.querySelectorAll('.fb-rating-btn').forEach(b => {
           b.className = 'fb-rating-btn flex-1 py-1.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50 transition';
         });
+
+        submitBtn.disabled = false;
+        submitLabel.textContent = 'Gönder / Kaydet';
         if (window.lucide) lucide.createIcons();
-        showToast('Geri bildirimin kaydedildi.');
       });
 
       document.getElementById('fbCopySummaryBtn').addEventListener('click', () => {
