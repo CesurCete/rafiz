@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rafİz — Market Fiyat Artış ve Birim Fiyat Takip Prototipi</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .modal-backdrop { background-color: rgba(15, 23, 42, 0.45); backdrop-filter: blur(3px); }
+    .chart-wrap { position: relative; height: 280px; width: 100%; }
+    @media (max-width: 640px) { .chart-wrap { height: 230px; } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Üst Menü -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-teal-600 flex items-center justify-center text-white shrink-0 shadow-sm">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 17l6-6 4 4 8-8"></path>
+            <path d="M17 7h4v4"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-lg font-extrabold tracking-tight text-slate-900">Rafİz</span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">Örnek Veri Prototipi</span>
+          </div>
+          <p class="text-[11px] text-slate-500 truncate">Tarih aralıklı fiyat artışı &amp; birim fiyat takibi</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="openFeedbackHeaderBtn" type="button"
+          class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition shadow-sm"
+          title="Geri Bildirim / Hata Bildir">
+          <i data-lucide="message-square-plus" class="w-4 h-4 text-teal-600"></i>
+          <span class="hidden sm:inline">Geri Bildirim</span>
+        </button>
+        <button id="openBasketBtn" type="button"
+          class="inline-flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition shadow-sm">
+          <i data-lucide="shopping-basket" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Kişisel Sepetim</span>
+          <span id="basketCountBadge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold bg-teal-500 text-white tabular-nums">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
+
+    <!-- Tarih Aralığı Seçici -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal-700">
+            <i data-lucide="calendar-range" class="w-3.5 h-3.5"></i>
+            <span>Tarih Aralığı</span>
+          </div>
+          <p id="activeRangeLabel" class="text-sm font-medium text-slate-700 tabular-nums">—</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5" id="presetButtons">
+          <button type="button" data-range="7d" class="range-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition">7 Gün</button>
+          <button type="button" data-range="30d" class="range-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition">1 Ay</button>
+          <button type="button" data-range="90d" class="range-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition">3 Ay</button>
+          <button type="button" data-range="180d" class="range-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition">6 Ay</button>
+          <button type="button" data-range="365d" class="range-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition">1 Yıl</button>
+          <button type="button" data-range="custom" class="range-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition">Özel</button>
+        </div>
+      </div>
+
+      <!-- Özel Tarih Alanı -->
+      <div id="customDateBar" class="hidden mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-end gap-3 fade-in">
+        <div class="flex-1 min-w-0">
+          <label for="startDateInput" class="block text-xs font-semibold text-slate-600 mb-1">Başlangıç Tarihi</label>
+          <input id="startDateInput" type="date" min="2025-12-29" max="2026-12-29"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 tabular-nums" />
+        </div>
+        <div class="flex-1 min-w-0">
+          <label for="endDateInput" class="block text-xs font-semibold text-slate-600 mb-1">Bitiş Tarihi</label>
+          <input id="endDateInput" type="date" min="2025-12-29" max="2026-12-29"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 tabular-nums" />
+        </div>
+        <button id="applyCustomDateBtn" type="button"
+          class="px-4 py-2 rounded-xl text-sm font-semibold bg-teal-600 text-white hover:bg-teal-700 transition shrink-0">
+          Aralığı Uygula
+        </button>
+      </div>
+    </section>
+
+    <!-- KPI Özet Kartları -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+      <!-- Ortalama Artış -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-2">
+          <span>Ortalama Birim Fiyat Değişimi</span>
+          <i data-lucide="percent" class="w-4 h-4 text-slate-400"></i>
+        </div>
+        <div id="kpiAvgChange" class="text-2xl font-extrabold text-slate-900 tabular-nums">—</div>
+        <p id="kpiAvgSub" class="text-xs text-slate-500 mt-1 tabular-nums">—</p>
+      </div>
+
+      <!-- En Çok Artan -->
+      <button id="kpiTopBtn" type="button" class="text-left bg-white border border-slate-200 hover:border-rose-300 rounded-2xl p-4 shadow-sm transition group">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-2">
+          <span>En Çok Artan Ürün</span>
+          <i data-lucide="trending-up" class="w-4 h-4 text-rose-500"></i>
+        </div>
+        <div id="kpiTopVal" class="text-2xl font-extrabold text-rose-600 tabular-nums">—</div>
+        <p id="kpiTopName" class="text-xs text-slate-700 font-medium mt-1 truncate group-hover:text-rose-700">—</p>
+      </button>
+
+      <!-- En Az Artan / Düşen -->
+      <button id="kpiLowBtn" type="button" class="text-left bg-white border border-slate-200 hover:border-emerald-300 rounded-2xl p-4 shadow-sm transition group">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-2">
+          <span>En Az Artan / Gerileyen</span>
+          <i data-lucide="trending-down" class="w-4 h-4 text-emerald-500"></i>
+        </div>
+        <div id="kpiLowVal" class="text-2xl font-extrabold text-emerald-600 tabular-nums">—</div>
+        <p id="kpiLowName" class="text-xs text-slate-700 font-medium mt-1 truncate group-hover:text-emerald-700">—</p>
+      </button>
+
+      <!-- Kişisel Sepet -->
+      <button id="kpiBasketBtn" type="button" class="text-left bg-slate-900 hover:bg-slate-800 text-white rounded-2xl p-4 shadow-sm transition">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-300 mb-2">
+          <span>Kişisel Sepetim Artışı</span>
+          <i data-lucide="shopping-bag" class="w-4 h-4 text-teal-400"></i>
+        </div>
+        <div id="kpiBasketVal" class="text-2xl font-extrabold text-teal-300 tabular-nums">—</div>
+        <p id="kpiBasketSub" class="text-xs text-slate-300 mt-1 tabular-nums">—</p>
+      </button>
+    </section>
+
+    <!-- Arama, Filtreleme ve Sıralama -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3.5">
+      <div class="flex flex-col md:flex-row gap-3">
+        <div class="relative flex-1 min-w-0">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="searchInput" type="search" placeholder="Ürün, marka, kategori veya barkod ara..."
+            class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 transition" />
+        </div>
+
+        <div class="flex flex-wrap sm:flex-nowrap gap-2 shrink-0">
+          <select id="brandNameFilter" aria-label="Marka Adı"
+            class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/30">
+            <option value="all">Tüm Markalar</option>
+          </select>
+
+          <select id="brandFilter" aria-label="Marka Tipi"
+            class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/30">
+            <option value="all">Tüm Tipler</option>
+            <option value="Market Markası">Market Markası</option>
+            <option value="Ulusal Marka">Ulusal Marka</option>
+          </select>
+
+          <select id="shrinkFilter" aria-label="Gramaj Durumu"
+            class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/30">
+            <option value="all">Tüm Paketler</option>
+            <option value="shrink">Sadece Gramaj Düşenler</option>
+          </select>
+
+          <select id="sortSelect" aria-label="Sıralama"
+            class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/30">
+            <option value="pct_desc">En Çok Artan (%)</option>
+            <option value="pct_asc">En Az Artan (%)</option>
+            <option value="price_desc">Fiyat (Yüksek → Düşük)</option>
+            <option value="price_asc">Fiyat (Düşük → Yüksek)</option>
+            <option value="unit_desc">Birim Fiyat (Yüksek → Düşük)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Kategori Şeridi -->
+      <div id="categoryPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+    </section>
+
+    <!-- Bilgilendirme Satırı -->
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
+      <div class="flex items-center gap-2">
+        <span id="resultCountText" class="font-semibold text-slate-700 tabular-nums">0 ürün</span>
+        <span>•</span>
+        <span>Detaylı grafik ve market karşılaştırması için bir ürüne tıklayın.</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center gap-1 text-amber-700 font-medium">
+          <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+          Birim fiyat artışı, gramaj küçülmesini de içerir.
+        </span>
+      </div>
+    </div>
+
+    <!-- Masaüstü Tablo Görünümü -->
+    <section class="hidden md:block bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th class="py-3 pl-5 pr-3">Ürün</th>
+              <th class="py-3 px-3">Kategori</th>
+              <th class="py-3 px-3 text-right">Dönem Başı</th>
+              <th class="py-3 px-3 text-right">Dönem Sonu</th>
+              <th class="py-3 px-3 text-right">Birim Fiyat</th>
+              <th class="py-3 px-3 text-right">Birim Değişim</th>
+              <th class="py-3 px-3 text-center">Eğilim</th>
+              <th class="py-3 pl-3 pr-5 text-right">Sepet</th>
+            </tr>
+          </thead>
+          <tbody id="productTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Mobil Kart Görünümü -->
+    <section id="productCardList" class="md:hidden space-y-3"></section>
+
+    <!-- Boş Sonuç Durumu -->
+    <div id="emptyState" class="hidden bg-white border border-slate-200 rounded-2xl p-10 text-center shadow-sm">
+      <i data-lucide="package-search" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i>
+      <p class="text-sm font-semibold text-slate-800">Bu filtreye uygun ürün bulunamadı.</p>
+      <p class="text-xs text-slate-500 mt-1">Arama metnini temizleyip veya farklı bir kategori seçip tekrar deneyin.</p>
+      <button id="resetFiltersBtn" type="button" class="mt-4 px-4 py-2 rounded-xl text-xs font-semibold bg-teal-600 text-white hover:bg-teal-700 transition">Filtreleri Sıfırla</button>
+    </div>
+
+    <!-- Alt Not ve Geri Bildirim Çağrısı -->
+    <footer class="pt-4 pb-8 space-y-3 text-center">
+      <div class="inline-flex flex-col sm:flex-row items-center gap-3 px-4 py-3 rounded-2xl bg-white border border-slate-200 shadow-sm">
+        <div class="text-xs text-slate-600 sm:text-left">
+          <span class="font-semibold text-slate-800">Bir sorun mu gördün veya önerin mi var?</span>
+          <span class="hidden sm:inline text-slate-500"> Prototipi test ederken düşüncelerini paylaşabilirsin.</span>
+        </div>
+        <button id="openFeedbackFooterBtn" type="button"
+          class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-teal-600 text-white hover:bg-teal-700 transition shadow-sm">
+          <i data-lucide="message-square-plus" class="w-3.5 h-3.5"></i>
+          <span>Geri Bildirim / Hata Bildir</span>
+        </button>
+      </div>
+      <p class="text-xs text-slate-400">
+        Bu arayüzdeki ürün fiyatları ve tarih serileri, MVP özelliklerini göstermek için oluşturulmuş <strong class="text-slate-500 font-medium">örnek (simüle edilmiş)</strong> verilerdir; canlı market fiyatlarını yansıtmaz.
+      </p>
+    </footer>
+  </main>
+
+  <!-- Ürün Detay Modalı -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] overflow-y-auto fade-in">
+      <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span id="modalBrandName" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-white">—</span>
+            <span id="modalCategory" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">—</span>
+            <span id="modalBrandType" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700">—</span>
+            <span id="modalBarcode" class="text-[11px] text-slate-400 font-mono">—</span>
+          </div>
+          <h2 id="modalTitle" class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">—</h2>
+        </div>
+        <button id="closeDetailBtn" type="button" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500 transition shrink-0" aria-label="Kapat">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5">
+        <!-- Gramaj Küçülmesi Uyarısı -->
+        <div id="modalShrinkAlert" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-3.5 flex items-start gap-3">
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+          <div class="text-xs sm:text-sm text-amber-900">
+            <span class="font-bold">Gramaj Küçülmesi Tespit Edildi:</span>
+            <span id="modalShrinkText"></span>
+          </div>
+        </div>
+
+        <!-- Özet Sayılar -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+            <div class="text-[11px] font-medium text-slate-500">Dönem Başı</div>
+            <div id="modalStartPrice" class="text-base font-bold text-slate-900 mt-0.5 tabular-nums">—</div>
+            <div id="modalStartUnit" class="text-[11px] text-slate-500 tabular-nums">—</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+            <div class="text-[11px] font-medium text-slate-500">Dönem Sonu</div>
+            <div id="modalEndPrice" class="text-base font-bold text-slate-900 mt-0.5 tabular-nums">—</div>
+            <div id="modalEndUnit" class="text-[11px] text-slate-500 tabular-nums">—</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+            <div class="text-[11px] font-medium text-slate-500">Dönem Değişimi</div>
+            <div id="modalUnitPct" class="text-base font-extrabold mt-0.5 tabular-nums">—</div>
+            <div id="modalPackPct" class="text-[11px] text-slate-500 tabular-nums">—</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+            <div class="text-[11px] font-medium text-slate-500">En Düşük / Yüksek</div>
+            <div id="modalMinMax" class="text-sm font-bold text-slate-900 mt-1 tabular-nums">—</div>
+            <div class="text-[11px] text-slate-500">Seçili aralıkta</div>
+          </div>
+        </div>
+
+        <!-- Grafik ve Mod Anahtarı -->
+        <div class="rounded-2xl border border-slate-200 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Fiyat Geçmişi Grafiği</h3>
+              <p id="modalChartSubtitle" class="text-xs text-slate-500">—</p>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-100 p-1">
+              <button id="modeUnitBtn" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold transition">Birim Fiyat</button>
+              <button id="modePackBtn" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold transition">Paket Fiyatı</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="detailChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Market Bazlı Karşılaştırma -->
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-bold text-slate-900">Market Bazlı Güncel Karşılaştırma</h3>
+          <div id="modalMarketsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <span id="modalRefInfo" class="text-xs text-slate-500">—</span>
+          <button id="modalBasketToggleBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition">
+            <i data-lucide="shopping-basket" class="w-4 h-4"></i>
+            <span>Sepete Ekle</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kişisel Sepet Çekmecesi -->
+  <div id="basketModal" class="hidden fixed inset-0 z-50 flex justify-end modal-backdrop">
+    <div class="bg-white w-full max-w-md h-full shadow-2xl flex flex-col fade-in">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">Kişisel Enflasyon Sepetim</h2>
+          <p id="basketRangeText" class="text-xs text-slate-500">—</p>
+        </div>
+        <button id="closeBasketBtn" type="button" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500 transition" aria-label="Kapat">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="basketSummaryBox" class="px-5 py-4 bg-slate-900 text-white space-y-2">
+        <div class="flex items-baseline justify-between">
+          <span class="text-xs text-slate-300 font-medium">Sepet Toplam Değişimi</span>
+          <span id="basketTotalPct" class="text-xl font-extrabold text-teal-300 tabular-nums">—</span>
+        </div>
+        <div class="flex items-center justify-between text-xs text-slate-300 tabular-nums">
+          <span>Dönem başı: <strong id="basketStartTotal" class="text-white">—</strong></span>
+          <span>Dönem sonu: <strong id="basketEndTotal" class="text-white">—</strong></span>
+        </div>
+        <div class="text-[11px] text-slate-400 tabular-nums">
+          Fark: <span id="basketDiffTotal" class="text-white font-semibold">—</span>
+        </div>
+      </div>
+
+      <div id="basketItemsContainer" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+
+      <div class="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+        <button id="clearBasketBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 transition">Sepeti Temizle</button>
+        <button id="resetBasketBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-200 border border-slate-300 transition">Örnek Sepeti Yükle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Geri Bildirim / Hata Bildir Modalı -->
+  <div id="feedbackModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[92vh] overflow-y-auto fade-in">
+      <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Geri Bildirim / Hata Bildir</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Test sürecinde fark ettiğin hataları veya önerilerini iletebilirsin.</p>
+        </div>
+        <button id="closeFeedbackBtn" type="button" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500 transition shrink-0" aria-label="Kapat">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Sekmeler -->
+      <div class="px-5 pt-3 flex items-center gap-1 border-b border-slate-100">
+        <button id="fbTabFormBtn" type="button" class="px-3 py-2 text-xs font-bold border-b-2 border-teal-600 text-teal-700 transition">Yeni Bildirim</button>
+        <button id="fbTabListBtn" type="button" class="px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition">
+          Kaydedilenler (<span id="fbSavedCount">0</span>)
+        </button>
+      </div>
+
+      <!-- Form Görünümü -->
+      <form id="feedbackForm" class="p-5 space-y-4">
+        <div class="space-y-1.5">
+          <label class="block text-xs font-bold text-slate-700">Bildirim Türü</label>
+          <div id="fbTypeGroup" class="flex flex-wrap gap-1.5">
+            <button type="button" data-fb-type="Genel Öneri" class="fb-type-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-teal-600 text-white border-teal-600">Genel Öneri</button>
+            <button type="button" data-fb-type="Hata Bildirimi" class="fb-type-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50">Hata Bildirimi</button>
+            <button type="button" data-fb-type="Ürün / Marka İsteği" class="fb-type-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50">Ürün / Marka İsteği</button>
+            <button type="button" data-fb-type="Tasarım / Kullanım" class="fb-type-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-white text-slate-600 border-slate-200 hover:bg-slate-50">Tasarım / Kullanım</button>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="block text-xs font-bold text-slate-700">Deneyimin Nasıldı? <span class="text-slate-400 font-normal">(İsteğe bağlı)</span></label>
+          <div id="fbRatingGroup" class="flex items-center gap-1.5">
+            <button type="button" data-rating="1" class="fb-rating-btn flex-1 py-1.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50 transition">1</button>
+            <button type="button" data-rating="2" class="fb-rating-btn flex-1 py-1.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50 transition">2</button>
+            <button type="button" data-rating="3" class="fb-rating-btn flex-1 py-1.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50 transition">3</button>
+            <button type="button" data-rating="4" class="fb-rating-btn flex-1 py-1.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50 transition">4</button>
+            <button type="button" data-rating="5" class="fb-rating-btn flex-1 py-1.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50 transition">5</button>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="fbMessageInput" class="block text-xs font-bold text-slate-700">Açıklama <span class="text-rose-500">*</span></label>
+          <textarea id="fbMessageInput" rows="4" required
+            placeholder="Ne gözlemledin? Örneğin: 'Şu marka da eklenebilir', 'Mobilde tablo şu kısımda zor okundu'..."
+            class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 resize-y"></textarea>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="fbContactInput" class="block text-xs font-bold text-slate-700">Ad veya İletişim <span class="text-slate-400 font-normal">(İsteğe bağlı)</span></label>
+          <input id="fbContactInput" type="text" placeholder="Örn. Ayşe / ayse@ornek.com"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500" />
+        </div>
+
+        <div class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-500 flex items-start gap-2">
+          <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i>
+          <span>Seçili tarih aralığı ve filtre durumu bildirime otomatik eklenir. Bu prototip henüz bir sunucuya bağlı olmadığından not tarayıcına kaydedilir ve paylaşman için kopyalanabilir özet oluşturulur.</span>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="fbCancelBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 transition">Vazgeç</button>
+          <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-teal-600 text-white hover:bg-teal-700 transition shadow-sm">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span>Gönder / Kaydet</span>
+          </button>
+        </div>
+      </form>
+
+      <!-- Başarılı Kayıt Ekranı -->
+      <div id="fbSuccessPanel" class="hidden p-5 space-y-4 text-center fade-in">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
+          <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+        </div>
+        <div class="space-y-1">
+          <h3 class="text-base font-extrabold text-slate-900">Teşekkürler, notun kaydedildi!</h3>
+          <p class="text-xs text-slate-500">Aşağıdaki özet metni kopyalayıp WhatsApp veya e-posta üzerinden proje sahibine iletebilirsin.</p>
+        </div>
+        <pre id="fbSummaryPreview" class="text-left text-[11px] bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-700 whitespace-pre-wrap break-words font-mono max-h-40 overflow-y-auto"></pre>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <button id="fbCopySummaryBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span>Metni Kopyala</span>
+          </button>
+          <button id="fbNewEntryBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Yeni Bildirim Yaz</button>
+        </div>
+      </div>
+
+      <!-- Kaydedilen Bildirimler Listesi -->
+      <div id="fbListPanel" class="hidden p-5 space-y-3 fade-in">
+        <div id="fbListItems" class="space-y-2.5 max-h-80 overflow-y-auto"></div>
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <button id="fbClearAllBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 transition">Tümünü Temizle</button>
+          <button id="fbCopyAllBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Tümünü Kopyala</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Bildirimi -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Sabitler ve Yardımcılar ---
+      const MIN_DATE = '2025-12-29';
+      const MAX_DATE = '2026-12-29';
+
+      // Haftalık / düzenli 27 örnek tarih noktası (1 yıllık pencere)
+      const DATES = [
+        '2025-12-29', '2026-01-12', '2026-01-26', '2026-02-09', '2026-02-23',
+        '2026-03-09', '2026-03-23', '2026-04-06', '2026-04-20', '2026-05-04',
+        '2026-05-18', '2026-06-01', '2026-06-15', '2026-06-29', '2026-07-13',
+        '2026-07-27', '2026-08-10', '2026-08-24', '2026-09-07', '2026-09-21',
+        '2026-10-05', '2026-10-19', '2026-11-02', '2026-11-16', '2026-11-30',
+        '2026-12-14', '2026-12-22', '2026-12-29'
+      ];
+
+      function generateSeries(basePrice, totalGrowthPct, volatility, waveAmp, seed, shrinkConfig) {
+        // Deterministik ve gerçekçi fiyat serisi üretir
+        const points = [];
+        const n = DATES.length;
+        for (let i = 0; i < n; i++) {
+          const t = i / (n - 1);
+          const date = DATES[i];
+          const pseudo = Math.sin(i * 1.7 + seed * 3.1) * 0.5 + Math.cos(i * 0.9 + seed * 1.3) * 0.5;
+          const seasonal = Math.sin(t * Math.PI * 2 + seed) * waveAmp;
+          const trend = 1 + (totalGrowthPct / 100) * Math.pow(t, 1.05);
+          const noise = 1 + pseudo * volatility + seasonal;
+          let price = +(basePrice * trend * noise).toFixed(2);
+          if (i === 0) price = +basePrice.toFixed(2);
+          let size = null;
+          if (shrinkConfig) {
+            size = date >= shrinkConfig.date ? shrinkConfig.after : shrinkConfig.before;
+            // Gramaj düştüğünde paket fiyatı hafif düşük/sabit görünebilir ama birim fiyat sıçrar
+            if (date >= shrinkConfig.date && shrinkConfig.keepPackOffset) {
+              price = +(price * shrinkConfig.keepPackOffset).toFixed(2);
+            }
+          }
+          points.push({ date, price, size });
+        }
+        return points;
+      }
+
+      // 10 kategoride 34 marka bazlı temsili ürün (örnek/simüle edilmiş veriler)
+      const RAW_PRODUCTS = [
+        // 1. Süt, Süt Ürünleri ve Yumurta
+        {
+          id: 'p1', name: 'Tam Yağlı UHT Süt', brand: 'Dost', category: 'Süt ve Yumurta', brandType: 'Market Markası',
+          barcode: '8690001001012', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.99, 'Market D': 1.04 },
+          series: generateSeries(29.50, 34, 0.015, 0.01, 1, null)
+        },
+        {
+          id: 'p1b', name: 'Tam Yağlı UHT Süt', brand: 'Pınar', category: 'Süt ve Yumurta', brandType: 'Ulusal Marka',
+          barcode: '8690001001029', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.98, 'Market D': 1.06 },
+          series: generateSeries(38.90, 39, 0.016, 0.012, 21, null)
+        },
+        {
+          id: 'p1c', name: 'Tam Yağlı UHT Süt', brand: 'Sütaş', category: 'Süt ve Yumurta', brandType: 'Ulusal Marka',
+          barcode: '8690001001036', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.97, 'Market D': 1.05 },
+          series: generateSeries(37.50, 36, 0.014, 0.01, 22, null)
+        },
+        {
+          id: 'p2', name: 'Taze Kaşar Peyniri', brand: 'İçim', category: 'Süt ve Yumurta', brandType: 'Ulusal Marka',
+          barcode: '8690001002045', unitLabel: 'kg', defaultSize: 0.35, sizeText: '350 g',
+          shrinkNote: '24 Ağustos 2026 itibarıyla paket boyutu 400 g → 350 g olarak küçüldü.',
+          shrinkDate: '2026-08-24', sizeBeforeLabel: '400 g', sizeAfterLabel: '350 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 1.02, 'Market D': 0.97 },
+          series: generateSeries(124.00, 38, 0.018, 0.012, 2, { date: '2026-08-24', before: 0.40, after: 0.35, keepPackOffset: 0.96 })
+        },
+        {
+          id: 'p2b', name: 'Taze Kaşar Peyniri', brand: 'Sütaş', category: 'Süt ve Yumurta', brandType: 'Ulusal Marka',
+          barcode: '8690001002052', unitLabel: 'kg', defaultSize: 0.40, sizeText: '400 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.99, 'Market D': 1.05 },
+          series: generateSeries(132.00, 33, 0.016, 0.01, 23, null)
+        },
+        // 2. Temel Gıda ve Bakliyat
+        {
+          id: 'p3', name: 'Baldo Pirinç', brand: 'Reis', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002001123', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 0.98, 'Market C': 1.05, 'Market D': 1.03 },
+          series: generateSeries(64.90, 29, 0.014, 0.01, 3, null)
+        },
+        {
+          id: 'p3b', name: 'Baldo Pirinç', brand: 'Efsane', category: 'Temel Gıda', brandType: 'Market Markası',
+          barcode: '8690002001130', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.99, 'Market D': 1.04 },
+          series: generateSeries(52.50, 27, 0.013, 0.009, 24, null)
+        },
+        {
+          id: 'p4', name: 'Kırmızı Mercimek', brand: 'Saban', category: 'Temel Gıda', brandType: 'Market Markası',
+          barcode: '8690002002218', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.96, 'Market D': 1.04 },
+          series: generateSeries(42.50, 24, 0.016, 0.008, 4, null)
+        },
+        {
+          id: 'p4b', name: 'Kırmızı Mercimek', brand: 'Duru', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002002225', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.98, 'Market D': 1.05 },
+          series: generateSeries(51.90, 28, 0.015, 0.01, 25, null)
+        },
+        // 3. Sıvı ve Katı Yağlar
+        {
+          id: 'p5', name: 'Ayçiçek Yağı', brand: 'Yudum', category: 'Yağlar', brandType: 'Ulusal Marka',
+          barcode: '8690003001051', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.98, 'Market D': 1.06 },
+          series: generateSeries(69.90, 42, 0.02, 0.015, 5, null)
+        },
+        {
+          id: 'p5b', name: 'Ayçiçek Yağı', brand: 'Sole', category: 'Yağlar', brandType: 'Market Markası',
+          barcode: '8690003001068', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.01, 'Market C': 0.99, 'Market D': 1.03 },
+          series: generateSeries(59.90, 38, 0.017, 0.012, 26, null)
+        },
+        {
+          id: 'p6', name: 'Natürel Sızma Zeytinyağı', brand: 'Komili', category: 'Yağlar', brandType: 'Ulusal Marka',
+          barcode: '8690003002099', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 1.01, 'Market D': 0.95 },
+          series: generateSeries(289.00, 18, 0.025, 0.03, 6, null)
+        },
+        {
+          id: 'p6b', name: 'Natürel Sızma Zeytinyağı', brand: 'Tariş', category: 'Yağlar', brandType: 'Ulusal Marka',
+          barcode: '8690003002105', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.98, 'Market D': 1.02 },
+          series: generateSeries(315.00, 21, 0.022, 0.025, 27, null)
+        },
+        // 4. Ekmek, Unlu Mamuller ve Kahvaltılık
+        {
+          id: 'p7', name: 'Standart Beyaz Ekmek', brand: 'Halk Ekmek', category: 'Ekmek ve Kahvaltılık', brandType: 'Market Markası',
+          barcode: '8690004001001', unitLabel: 'kg', defaultSize: 0.20, sizeText: '200 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.0, 'Market C': 1.0, 'Market D': 1.08 },
+          series: generateSeries(12.50, 20, 0.005, 0.0, 7, null)
+        },
+        {
+          id: 'p8', name: 'Kakaolu Fındık Kreması', brand: 'Nutella', category: 'Ekmek ve Kahvaltılık', brandType: 'Ulusal Marka',
+          barcode: '8690004002154', unitLabel: 'kg', defaultSize: 0.40, sizeText: '400 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.97, 'Market D': 1.06 },
+          series: generateSeries(92.00, 48, 0.018, 0.015, 8, null)
+        },
+        {
+          id: 'p8b', name: 'Kakaolu Fındık Kreması', brand: 'Ülker', category: 'Ekmek ve Kahvaltılık', brandType: 'Ulusal Marka',
+          barcode: '8690004002161', unitLabel: 'kg', defaultSize: 0.40, sizeText: '400 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.98, 'Market D': 1.04 },
+          series: generateSeries(74.90, 41, 0.017, 0.012, 28, null)
+        },
+        // 5. Et, Tavuk ve Şarküteri
+        {
+          id: 'p9', name: 'Dana Kıyma (Orta Yağlı)', brand: 'Uzman Kasap', category: 'Et ve Tavuk', brandType: 'Market Markası',
+          barcode: '8690005001018', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.98, 'Market D': 1.05 },
+          series: generateSeries(439.00, 31, 0.02, 0.015, 9, null)
+        },
+        {
+          id: 'p10', name: 'Tavuk Göğsü (Fileto)', brand: 'Banvit', category: 'Et ve Tavuk', brandType: 'Ulusal Marka',
+          barcode: '8690005002087', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 0.96, 'Market C': 1.02, 'Market D': 1.04 },
+          series: generateSeries(179.00, 26, 0.03, 0.025, 10, null)
+        },
+        {
+          id: 'p10b', name: 'Tavuk Göğsü (Fileto)', brand: 'Beypiliç', category: 'Et ve Tavuk', brandType: 'Ulusal Marka',
+          barcode: '8690005002094', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 0.98, 'Market C': 1.01, 'Market D': 1.03 },
+          series: generateSeries(172.00, 23, 0.028, 0.02, 29, null)
+        },
+        // 6. Taze Sebze ve Meyve
+        {
+          id: 'p11', name: 'Domates (Salkım)', brand: 'Manav Seçimi', category: 'Sebze ve Meyve', brandType: 'Market Markası',
+          barcode: '8690006001102', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.08, 'Market C': 0.92, 'Market D': 1.05 },
+          series: generateSeries(49.90, 14, 0.055, 0.16, 11, null)
+        },
+        {
+          id: 'p12', name: 'Patates', brand: 'Manav Seçimi', category: 'Sebze ve Meyve', brandType: 'Market Markası',
+          barcode: '8690006002204', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.94, 'Market D': 1.03 },
+          series: generateSeries(21.50, -6, 0.04, 0.09, 12, null)
+        },
+        // 7. İçecekler
+        {
+          id: 'p13', name: 'Rize Turist Çayı', brand: 'Çaykur', category: 'İçecekler', brandType: 'Ulusal Marka',
+          barcode: '8690007001031', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.97, 'Market D': 1.02 },
+          series: generateSeries(199.00, 36, 0.014, 0.01, 13, null)
+        },
+        {
+          id: 'p13b', name: 'Karadeniz Çayı', brand: 'Doğuş', category: 'İçecekler', brandType: 'Ulusal Marka',
+          barcode: '8690007001048', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.96, 'Market D': 1.04 },
+          series: generateSeries(184.00, 31, 0.015, 0.011, 30, null)
+        },
+        {
+          id: 'p14', name: 'Türk Kahvesi', brand: 'Mehmet Efendi', category: 'İçecekler', brandType: 'Ulusal Marka',
+          barcode: '8690007002077', unitLabel: 'kg', defaultSize: 0.10, sizeText: '100 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.98, 'Market D': 1.04 },
+          series: generateSeries(49.90, 56, 0.016, 0.015, 14, null)
+        },
+        {
+          id: 'p14b', name: 'Classic Çözünebilir Kahve', brand: 'Nescafé', category: 'İçecekler', brandType: 'Ulusal Marka',
+          barcode: '8690007002084', unitLabel: 'kg', defaultSize: 0.10, sizeText: '100 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.97, 'Market D': 1.06 },
+          series: generateSeries(89.90, 44, 0.018, 0.014, 31, null)
+        },
+        // 8. Salça, Baharat ve Konserve
+        {
+          id: 'p15', name: 'Domates Salçası', brand: 'Tamek', category: 'Salça ve Konserve', brandType: 'Ulusal Marka',
+          barcode: '8690008001044', unitLabel: 'kg', defaultSize: 0.70, sizeText: '700 g',
+          shrinkNote: '15 Haziran 2026 itibarıyla kavanoz gramajı 830 g → 700 g olarak küçüldü.',
+          shrinkDate: '2026-06-15', sizeBeforeLabel: '830 g', sizeAfterLabel: '700 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.98, 'Market D': 1.03 },
+          series: generateSeries(48.50, 22, 0.015, 0.01, 15, { date: '2026-06-15', before: 0.83, after: 0.70, keepPackOffset: 0.97 })
+        },
+        {
+          id: 'p15b', name: 'Domates Salçası', brand: 'Öncü', category: 'Salça ve Konserve', brandType: 'Ulusal Marka',
+          barcode: '8690008001051', unitLabel: 'kg', defaultSize: 0.83, sizeText: '830 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.97, 'Market D': 1.04 },
+          series: generateSeries(54.90, 26, 0.014, 0.009, 32, null)
+        },
+        {
+          id: 'p16', name: 'Ton Balığı (Süzme Ağırlık)', brand: 'Dardanel', category: 'Salça ve Konserve', brandType: 'Ulusal Marka',
+          barcode: '8690008002119', unitLabel: 'kg', defaultSize: 0.21, sizeText: '2×105 g süzme',
+          markets: { 'Market A': 1.0, 'Market B': 1.06, 'Market C': 0.95, 'Market D': 1.02 },
+          series: generateSeries(119.00, 28, 0.02, 0.012, 16, null)
+        },
+        // 9. Temizlik ve Çamaşır/Bulaşık
+        {
+          id: 'p17', name: 'Quantum Bulaşık Makinesi Tableti', brand: 'Finish', category: 'Temizlik', brandType: 'Ulusal Marka',
+          barcode: '8690009001088', unitLabel: 'tablet', defaultSize: 50, sizeText: "50'li",
+          shrinkNote: '7 Eylül 2026 itibarıyla paket adedi 60 → 50 tablet olarak azaldı.',
+          shrinkDate: '2026-09-07', sizeBeforeLabel: "60'lı", sizeAfterLabel: "50'li",
+          markets: { 'Market A': 1.0, 'Market B': 1.07, 'Market C': 0.96, 'Market D': 1.04 },
+          series: generateSeries(279.00, 26, 0.022, 0.015, 17, { date: '2026-09-07', before: 60, after: 50, keepPackOffset: 0.95 })
+        },
+        {
+          id: 'p17b', name: 'Platinum Bulaşık Makinesi Tableti', brand: 'Fairy', category: 'Temizlik', brandType: 'Ulusal Marka',
+          barcode: '8690009001095', unitLabel: 'tablet', defaultSize: 50, sizeText: "50'li",
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.97, 'Market D': 1.03 },
+          series: generateSeries(295.00, 32, 0.02, 0.013, 33, null)
+        },
+        {
+          id: 'p18', name: 'Sıvı Çamaşır Deterjanı', brand: 'Omo', category: 'Temizlik', brandType: 'Ulusal Marka',
+          barcode: '8690009002190', unitLabel: 'L', defaultSize: 2.5, sizeText: '2,5 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.99, 'Market D': 1.02 },
+          series: generateSeries(129.00, 32, 0.018, 0.01, 18, null)
+        },
+        // 10. Kişisel Bakım ve Kağıt Ürünleri
+        {
+          id: 'p19', name: 'Tuvalet Kağıdı (3 Katlı)', brand: 'Selpak', category: 'Kişisel Bakım ve Kağıt', brandType: 'Ulusal Marka',
+          barcode: '8690010001062', unitLabel: 'rulo', defaultSize: 16, sizeText: "16'lı",
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.97, 'Market D': 1.03 },
+          series: generateSeries(159.00, 30, 0.02, 0.015, 19, null)
+        },
+        {
+          id: 'p19b', name: 'Tuvalet Kağıdı (3 Katlı)', brand: 'Solo', category: 'Kişisel Bakım ve Kağıt', brandType: 'Ulusal Marka',
+          barcode: '8690010001079', unitLabel: 'rulo', defaultSize: 16, sizeText: "16'lı",
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.98, 'Market D': 1.02 },
+          series: generateSeries(139.00, 27, 0.018, 0.012, 34, null)
+        },
+        {
+          id: 'p20', name: 'Total Diş Macunu', brand: 'Colgate', category: 'Kişisel Bakım ve Kağıt', brandType: 'Ulusal Marka',
+          barcode: '8690010002145', unitLabel: '100 ml', defaultSize: 0.75, sizeText: '75 ml',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.99, 'Market D': 1.06 },
+          series: generateSeries(64.90, 35, 0.018, 0.01, 20, null)
+        }
+      ];
+
+      const CATEGORIES = ['Tümü', ...Array.from(new Set(RAW_PRODUCTS.map(p => p.category)))];
+      const BRANDS = Array.from(new Set(RAW_PRODUCTS.map(p => p.brand))).sort((a, b) => a.localeCompare(b, 'tr-TR'));
+      const DEFAULT_BASKET = { p1: 4, p2: 1, p5: 1, p13: 1, p15: 1 };
+
+      // --- Uygulama Durumu ---
+      let state = {
+        rangeKey: '90d',
+        startDate: '2026-09-30',
+        endDate: MAX_DATE,
+        category: 'Tümü',
+        brandName: 'all',
+        brand: 'all',
+        shrink: 'all',
+        sort: 'pct_desc',
+        search: '',
+        activeProductId: null,
+        chartMode: 'unit', // 'unit' | 'pack'
+        basket: loadBasket()
+      };
+
+      let detailChartInstance = null;
+      let toastTimer = null;
+
+      function loadBasket() {
+        try {
+          const saved = localStorage.getItem('rafiz_mvp_basket');
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && typeof parsed === 'object') return parsed;
+          }
+        } catch (e) { /* localStorage erişilemezse bellekte devam */ }
+        return { ...DEFAULT_BASKET };
+      }
+
+      function saveBasket() {
+        try {
+          localStorage.setItem('rafiz_mvp_basket', JSON.stringify(state.basket));
+        } catch (e) { /* ignore */ }
+      }
+
+      // --- Tarih & Format Yardımcıları ---
+      function addDays(dateStr, days) {
+        const d = new Date(dateStr + 'T00:00:00');
+        d.setDate(d.getDate() + days);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function formatDateTR(dateStr) {
+        const d = new Date(dateStr + 'T00:00:00');
+        return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      function formatTL(val) {
+        if (!Number.isFinite(val)) return '—';
+        return val.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
+      }
+
+      function formatPct(val) {
+        if (!Number.isFinite(val)) return '—';
+        const sign = val > 0 ? '+' : '';
+        return sign + val.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+      }
+
+      // --- Hesaplamalar ---
+      function getPointSize(product, pt) {
+        return pt.size != null ? pt.size : product.defaultSize;
+      }
+
+      function computeMetrics(product, startDate, endDate) {
+        // Seçili tarih aralığındaki noktaları al; en az 2 nokta garanti et
+        let pts = product.series.filter(pt => pt.date >= startDate && pt.date <= endDate);
+        if (pts.length < 2) {
+          // En yakın başlangıç ve bitiş noktalarını seç
+          const before = [...product.series].reverse().find(pt => pt.date <= startDate) || product.series[0];
+          const after = product.series.find(pt => pt.date >= endDate) || product.series[product.series.length - 1];
+          pts = before.date === after.date ? [product.series[product.series.length - 2], after] : [before, after];
+        }
+
+        const first = pts[0];
+        const last = pts[pts.length - 1];
+        const firstSize = getPointSize(product, first);
+        const lastSize = getPointSize(product, last);
+
+        const firstUnit = first.price / (firstSize || 1);
+        const lastUnit = last.price / (lastSize || 1);
+
+        const packPct = first.price > 0 ? ((last.price - first.price) / first.price) * 100 : 0;
+        const unitPct = firstUnit > 0 ? ((lastUnit - firstUnit) / firstUnit) * 100 : 0;
+        const packDiff = last.price - first.price;
+        const unitDiff = lastUnit - firstUnit;
+        const shrunkInRange = lastSize < firstSize;
+
+        const unitValues = pts.map(pt => pt.price / (getPointSize(product, pt) || 1));
+        const packValues = pts.map(pt => pt.price);
+
+        return {
+          product,
+          pts,
+          first,
+          last,
+          firstSize,
+          lastSize,
+          firstUnit,
+          lastUnit,
+          packPct,
+          unitPct,
+          packDiff,
+          unitDiff,
+          shrunkInRange,
+          minUnit: Math.min(...unitValues),
+          maxUnit: Math.max(...unitValues),
+          minPack: Math.min(...packValues),
+          maxPack: Math.max(...packValues)
+        };
+      }
+
+      function getFilteredMetrics() {
+        const q = state.search.trim().toLocaleLowerCase('tr-TR');
+        let items = RAW_PRODUCTS
+          .map(p => computeMetrics(p, state.startDate, state.endDate))
+          .filter(m => {
+            if (state.category !== 'Tümü' && m.product.category !== state.category) return false;
+            if (state.brandName !== 'all' && m.product.brand !== state.brandName) return false;
+            if (state.brand !== 'all' && m.product.brandType !== state.brand) return false;
+            if (state.shrink === 'shrink' && !m.shrunkInRange) return false;
+            if (q) {
+              const hay = `${m.product.brand} ${m.product.name} ${m.product.category} ${m.product.brandType} ${m.product.barcode}`.toLocaleLowerCase('tr-TR');
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          });
+
+        items.sort((a, b) => {
+          switch (state.sort) {
+            case 'pct_asc': return a.unitPct - b.unitPct;
+            case 'price_desc': return b.last.price - a.last.price;
+            case 'price_asc': return a.last.price - b.last.price;
+            case 'unit_desc': return b.lastUnit - a.lastUnit;
+            case 'pct_desc':
+            default: return b.unitPct - a.unitPct;
+          }
+        });
+        return items;
+      }
+
+      function badgeClass(pct) {
+        if (pct > 0.2) return 'bg-rose-50 text-rose-700 border-rose-200';
+        if (pct < -0.2) return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        return 'bg-slate-100 text-slate-600 border-slate-200';
+      }
+
+      function sparklineSVG(pts, product, isUp) {
+        const vals = pts.map(pt => pt.price / (getPointSize(product, pt) || 1));
+        const min = Math.min(...vals);
+        const max = Math.max(...vals);
+        const span = max - min || 1;
+        const w = 78;
+        const h = 26;
+        const pad = 2;
+        const coords = vals.map((v, i) => {
+          const x = pad + (i / Math.max(vals.length - 1, 1)) * (w - pad * 2);
+          const y = h - pad - ((v - min) / span) * (h - pad * 2);
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join(' ');
+        const color = isUp === 'up' ? '#e11d48' : isUp === 'down' ? '#059669' : '#64748b';
+        return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="inline-block shrink-0" aria-hidden="true">
+          <polyline fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${coords}" />
+        </svg>`;
+      }
+
+      // --- Render Fonksiyonları ---
+      function renderRangeControls() {
+        document.getElementById('activeRangeLabel').textContent =
+          `${formatDateTR(state.startDate)} — ${formatDateTR(state.endDate)}`;
+        document.getElementById('basketRangeText').textContent =
+          `${formatDateTR(state.startDate)} — ${formatDateTR(state.endDate)}`;
+
+        document.querySelectorAll('.range-btn').forEach(btn => {
+          const active = btn.dataset.range === state.rangeKey;
+          btn.className = 'range-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition ' +
+            (active
+              ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50');
+        });
+
+        const customBar = document.getElementById('customDateBar');
+        if (state.rangeKey === 'custom') {
+          customBar.classList.remove('hidden');
+          document.getElementById('startDateInput').value = state.startDate;
+          document.getElementById('endDateInput').value = state.endDate;
+        } else {
+          customBar.classList.add('hidden');
+        }
+      }
+
+      function renderCategoryPills() {
+        const container = document.getElementById('categoryPills');
+        container.innerHTML = CATEGORIES.map(cat => {
+          const active = cat === state.category;
+          const cls = active
+            ? 'bg-slate-900 text-white border-slate-900'
+            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+          return `<button type="button" data-cat="${cat}" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition ${cls}">${cat}</button>`;
+        }).join('');
+
+        container.querySelectorAll('.cat-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.category = btn.dataset.cat;
+            renderAll();
+          });
+        });
+      }
+
+      function computeBasketTotals() {
+        let startTotal = 0;
+        let endTotal = 0;
+        let count = 0;
+        const rows = [];
+
+        Object.entries(state.basket).forEach(([id, qty]) => {
+          if (!qty || qty <= 0) return;
+          const prod = RAW_PRODUCTS.find(p => p.id === id);
+          if (!prod) return;
+          const m = computeMetrics(prod, state.startDate, state.endDate);
+          startTotal += m.first.price * qty;
+          endTotal += m.last.price * qty;
+          count += 1;
+          rows.push({ prod, qty, m });
+        });
+
+        const diff = endTotal - startTotal;
+        const pct = startTotal > 0 ? (diff / startTotal) * 100 : 0;
+        return { startTotal, endTotal, diff, pct, count, rows };
+      }
+
+      function renderKPIs(items) {
+        const basket = computeBasketTotals();
+        document.getElementById('basketCountBadge').textContent = basket.count;
+
+        const avgEl = document.getElementById('kpiAvgChange');
+        const avgSub = document.getElementById('kpiAvgSub');
+        const topVal = document.getElementById('kpiTopVal');
+        const topName = document.getElementById('kpiTopName');
+        const lowVal = document.getElementById('kpiLowVal');
+        const lowName = document.getElementById('kpiLowName');
+
+        if (items.length === 0) {
+          avgEl.textContent = '—';
+          avgSub.textContent = 'Eşleşen ürün yok';
+          topVal.textContent = '—';
+          topName.textContent = '—';
+          lowVal.textContent = '—';
+          lowName.textContent = '—';
+          document.getElementById('kpiTopBtn').dataset.pid = '';
+          document.getElementById('kpiLowBtn').dataset.pid = '';
+        } else {
+          const avg = items.reduce((s, x) => s + x.unitPct, 0) / items.length;
+          avgEl.textContent = formatPct(avg);
+          avgEl.className = 'text-2xl font-extrabold tabular-nums ' +
+            (avg > 0.2 ? 'text-rose-600' : avg < -0.2 ? 'text-emerald-600' : 'text-slate-900');
+          const shrinkCnt = items.filter(x => x.shrunkInRange).length;
+          avgSub.textContent = shrinkCnt > 0
+            ? `${items.length} ürün • ${shrinkCnt} üründe gramaj düşüşü`
+            : `${items.length} ürün üzerinden`;
+
+          const sorted = [...items].sort((a, b) => b.unitPct - a.unitPct);
+          const top = sorted[0];
+          const low = sorted[sorted.length - 1];
+
+          topVal.textContent = formatPct(top.unitPct);
+          topName.textContent = `${top.product.brand} ${top.product.name} (${top.product.sizeText})`;
+          document.getElementById('kpiTopBtn').dataset.pid = top.product.id;
+
+          lowVal.textContent = formatPct(low.unitPct);
+          lowVal.className = 'text-2xl font-extrabold tabular-nums ' +
+            (low.unitPct > 0.2 ? 'text-amber-600' : 'text-emerald-600');
+          lowName.textContent = `${low.product.brand} ${low.product.name} (${low.product.sizeText})`;
+          document.getElementById('kpiLowBtn').dataset.pid = low.product.id;
+        }
+
+        const bVal = document.getElementById('kpiBasketVal');
+        const bSub = document.getElementById('kpiBasketSub');
+        if (basket.count === 0) {
+          bVal.textContent = 'Boş';
+          bSub.textContent = 'Sepete ürün ekleyerek takip edin';
+        } else {
+          bVal.textContent = formatPct(basket.pct);
+          bSub.textContent = `${formatTL(basket.startTotal)} → ${formatTL(basket.endTotal)}`;
+        }
+      }
+
+      function renderProductViews(items) {
+        const tableBody = document.getElementById('productTableBody');
+        const cardList = document.getElementById('productCardList');
+        const empty = document.getElementById('emptyState');
+
+        document.getElementById('resultCountText').textContent = `${items.length} ürün listeleniyor`;
+
+        if (items.length === 0) {
+          tableBody.innerHTML = '';
+          cardList.innerHTML = '';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+
+        // Masaüstü Tablo
+        tableBody.innerHTML = items.map(m => {
+          const p = m.product;
+          const inBasket = !!state.basket[p.id];
+          const trend = m.unitPct > 0.2 ? 'up' : m.unitPct < -0.2 ? 'down' : 'flat';
+          const shrinkTag = m.shrunkInRange
+            ? `<span class="inline-flex items-center gap-0.5 ml-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200" title="${p.shrinkNote || ''}">Gramaj ↓</span>`
+            : '';
+
+          return `<tr class="hover:bg-slate-50/90 transition cursor-pointer product-row" data-pid="${p.id}">
+            <td class="py-3.5 pl-5 pr-3">
+              <div class="flex items-center flex-wrap gap-y-0.5">
+                <span class="inline-flex items-center mr-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">${p.brand}</span>
+                <span class="font-semibold text-slate-900">${p.name}</span>${shrinkTag}
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${p.sizeText} • ${p.brandType}</div>
+            </td>
+            <td class="py-3.5 px-3">
+              <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">${p.category}</span>
+            </td>
+            <td class="py-3.5 px-3 text-right text-slate-600 tabular-nums">${formatTL(m.first.price)}</td>
+            <td class="py-3.5 px-3 text-right font-bold text-slate-900 tabular-nums">${formatTL(m.last.price)}</td>
+            <td class="py-3.5 px-3 text-right tabular-nums">
+              <div class="font-semibold text-slate-800">${formatTL(m.lastUnit)}</div>
+              <div class="text-[10px] text-slate-400">/${p.unitLabel}</div>
+            </td>
+            <td class="py-3.5 px-3 text-right tabular-nums">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border ${badgeClass(m.unitPct)}">
+                ${formatPct(m.unitPct)}
+              </span>
+              ${m.shrunkInRange ? `<div class="text-[10px] text-slate-400 mt-0.5">Paket: ${formatPct(m.packPct)}</div>` : ''}
+            </td>
+            <td class="py-3.5 px-3 text-center">${sparklineSVG(m.pts, p, trend)}</td>
+            <td class="py-3.5 pl-3 pr-5 text-right">
+              <button type="button" data-basket-toggle="${p.id}"
+                class="basket-toggle-btn inline-flex items-center justify-center w-8 h-8 rounded-xl border transition ${inBasket ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-500 border-slate-200 hover:border-teal-400 hover:text-teal-700'}"
+                title="${inBasket ? 'Sepetten Çıkar' : 'Sepete Ekle'}" aria-label="Sepete ekle veya çıkar">
+                <i data-lucide="${inBasket ? 'check' : 'plus'}" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>`;
+        }).join('');
+
+        // Mobil Kartlar
+        cardList.innerHTML = items.map(m => {
+          const p = m.product;
+          const inBasket = !!state.basket[p.id];
+          const trend = m.unitPct > 0.2 ? 'up' : m.unitPct < -0.2 ? 'down' : 'flat';
+          const shrinkTag = m.shrunkInRange
+            ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Gramaj ↓</span>`
+            : '';
+
+          return `<div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3 cursor-pointer product-row active:scale-[0.99] transition" data-pid="${p.id}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">${p.brand}</span>
+                  <span class="font-bold text-slate-900 text-sm">${p.name}</span>
+                  ${shrinkTag}
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">${p.category} • ${p.sizeText} • ${p.brandType}</p>
+              </div>
+              <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border tabular-nums ${badgeClass(m.unitPct)}">
+                ${formatPct(m.unitPct)}
+              </span>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <div class="tabular-nums">
+                <div class="text-xs text-slate-500">${formatTL(m.first.price)} → <strong class="text-slate-900 text-sm">${formatTL(m.last.price)}</strong></div>
+                <div class="text-[11px] text-slate-500">Birim: <span class="font-semibold text-slate-700">${formatTL(m.lastUnit)} / ${p.unitLabel}</span></div>
+              </div>
+              <div class="flex items-center gap-2.5">
+                ${sparklineSVG(m.pts, p, trend)}
+                <button type="button" data-basket-toggle="${p.id}"
+                  class="basket-toggle-btn inline-flex items-center justify-center w-9 h-9 rounded-xl border transition ${inBasket ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">
+                  <i data-lucide="${inBasket ? 'check' : 'plus'}" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>`;
+        }).join('');
+
+        // Satır tıklama ve sepet toggle dinleyicileri
+        document.querySelectorAll('.basket-toggle-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleBasketItem(btn.dataset.basketToggle);
+          });
+        });
+        document.querySelectorAll('.product-row').forEach(row => {
+          row.addEventListener('click', () => openDetailModal(row.dataset.pid));
+        });
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function toggleBasketItem(pid) {
+        const prod = RAW_PRODUCTS.find(p => p.id === pid);
+        if (!prod) return;
+        if (state.basket[pid]) {
+          delete state.basket[pid];
+          showToast(`${prod.name} sepetten çıkarıldı.`);
+        } else {
+          state.basket[pid] = 1;
+          showToast(`${prod.name} kişisel sepetinize eklendi.`);
+        }
+        saveBasket();
+        renderAll();
+        if (state.activeProductId === pid) updateModalBasketBtn(pid);
+        if (!document.getElementById('basketModal').classList.contains('hidden')) renderBasketDrawer();
+      }
+
+      function updateModalBasketBtn(pid) {
+        const btn = document.getElementById('modalBasketToggleBtn');
+        const inBasket = !!state.basket[pid];
+        btn.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ' +
+          (inBasket
+            ? 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
+            : 'bg-teal-600 text-white hover:bg-teal-700');
+        btn.innerHTML = `<i data-lucide="${inBasket ? 'trash-2' : 'shopping-basket'}" class="w-4 h-4"></i><span>${inBasket ? 'Sepetten Çıkar' : 'Sepete Ekle'}</span>`;
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function openDetailModal(pid) {
+        const product = RAW_PRODUCTS.find(p => p.id === pid);
+        if (!product) return;
+        state.activeProductId = pid;
+        const m = computeMetrics(product, state.startDate, state.endDate);
+
+        document.getElementById('modalBrandName').textContent = product.brand;
+        document.getElementById('modalCategory').textContent = product.category;
+        document.getElementById('modalBrandType').textContent = product.brandType;
+        document.getElementById('modalBarcode').textContent = product.barcode;
+        document.getElementById('modalTitle').textContent = product.name;
+        document.getElementById('modalRefInfo').textContent = `Referans paket: ${product.sizeText} • Birim: ₺/${product.unitLabel}`;
+
+        const alertEl = document.getElementById('modalShrinkAlert');
+        if (m.shrunkInRange && product.shrinkNote) {
+          alertEl.classList.remove('hidden');
+          document.getElementById('modalShrinkText').textContent =
+            ` ${product.shrinkNote} Paket fiyatı ${formatPct(m.packPct)} değişirken gerçek birim fiyat ${formatPct(m.unitPct)} değişti.`;
+        } else {
+          alertEl.classList.add('hidden');
+        }
+
+        document.getElementById('modalStartPrice').textContent = formatTL(m.first.price);
+        document.getElementById('modalStartUnit').textContent = `${formatTL(m.firstUnit)} / ${product.unitLabel}`;
+        document.getElementById('modalEndPrice').textContent = formatTL(m.last.price);
+        document.getElementById('modalEndUnit').textContent = `${formatTL(m.lastUnit)} / ${product.unitLabel}`;
+
+        const unitPctEl = document.getElementById('modalUnitPct');
+        unitPctEl.textContent = formatPct(m.unitPct);
+        unitPctEl.className = 'text-base font-extrabold mt-0.5 tabular-nums ' +
+          (m.unitPct > 0.2 ? 'text-rose-600' : m.unitPct < -0.2 ? 'text-emerald-600' : 'text-slate-900');
+        document.getElementById('modalPackPct').textContent = `Paket: ${formatPct(m.packPct)}`;
+
+        updateModalChart(m);
+        renderModalMarkets(m);
+        updateModalBasketBtn(pid);
+
+        document.getElementById('detailModal').classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function updateModalChart(m) {
+        const p = m.product;
+        const isUnit = state.chartMode === 'unit';
+
+        document.getElementById('modeUnitBtn').className = 'px-3 py-1 rounded-lg text-xs font-semibold transition ' +
+          (isUnit ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700');
+        document.getElementById('modePackBtn').className = 'px-3 py-1 rounded-lg text-xs font-semibold transition ' +
+          (!isUnit ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700');
+
+        document.getElementById('modalChartSubtitle').textContent = isUnit
+          ? `Seçili tarih aralığında birim fiyat (₺/${p.unitLabel}) eğrisi`
+          : `Seçili tarih aralığında raf / paket fiyatı (₺) eğrisi`;
+
+        document.getElementById('modalMinMax').textContent = isUnit
+          ? `${formatTL(m.minUnit)} / ${formatTL(m.maxUnit)}`
+          : `${formatTL(m.minPack)} / ${formatTL(m.maxPack)}`;
+
+        const labels = m.pts.map(pt => {
+          const d = new Date(pt.date + 'T00:00:00');
+          return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+        });
+        const data = m.pts.map(pt => {
+          if (!isUnit) return +pt.price.toFixed(2);
+          return +(pt.price / (getPointSize(p, pt) || 1)).toFixed(2);
+        });
+
+        const pct = isUnit ? m.unitPct : m.packPct;
+        const strokeColor = pct > 0.2 ? '#e11d48' : pct < -0.2 ? '#059669' : '#0d9488';
+        const fillColor = pct > 0.2 ? 'rgba(225, 29, 72, 0.08)' : pct < -0.2 ? 'rgba(5, 150, 105, 0.08)' : 'rgba(13, 148, 136, 0.08)';
+
+        const ctx = document.getElementById('detailChart').getContext('2d');
+        if (detailChartInstance) detailChartInstance.destroy();
+
+        detailChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: isUnit ? `Birim Fiyat (₺/${p.unitLabel})` : 'Paket Fiyatı (₺)',
+              data,
+              borderColor: strokeColor,
+              backgroundColor: fillColor,
+              borderWidth: 2.5,
+              tension: 0.25,
+              fill: true,
+              pointRadius: 3,
+              pointHoverRadius: 5,
+              pointBackgroundColor: strokeColor
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0f172a',
+                padding: 10,
+                callbacks: {
+                  label: (c) => isUnit
+                    ? ` ${formatTL(c.parsed.y)} / ${p.unitLabel}`
+                    : ` ${formatTL(c.parsed.y)}`
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 7, font: { size: 11 }, color: '#64748b' }
+              },
+              y: {
+                grid: { color: '#f1f5f9' },
+                ticks: {
+                  font: { size: 11 },
+                  color: '#64748b',
+                  callback: (v) => v.toLocaleString('tr-TR') + ' ₺'
+                }
+              }
+            }
+          }
+        });
+      }
+
+      function renderModalMarkets(m) {
+        const p = m.product;
+        const entries = Object.entries(p.markets).map(([name, mult]) => ({
+          name,
+          price: m.last.price * mult,
+          unit: m.lastUnit * mult
+        })).sort((a, b) => a.price - b.price);
+
+        const minPrice = entries[0].price;
+        document.getElementById('modalMarketsGrid').innerHTML = entries.map(e => {
+          const isBest = Math.abs(e.price - minPrice) < 0.01;
+          return `<div class="rounded-xl p-3 border ${isBest ? 'border-emerald-300 bg-emerald-50/70' : 'border-slate-200 bg-white'}">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-bold text-slate-800">${e.name}</span>
+              ${isBest ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white">En Uygun</span>' : ''}
+            </div>
+            <div class="text-sm font-extrabold text-slate-900 mt-1 tabular-nums">${formatTL(e.price)}</div>
+            <div class="text-[11px] text-slate-500 tabular-nums">${formatTL(e.unit)} / ${p.unitLabel}</div>
+          </div>`;
+        }).join('');
+      }
+
+      function closeDetailModal() {
+        document.getElementById('detailModal').classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        state.activeProductId = null;
+      }
+
+      function renderBasketDrawer() {
+        const basket = computeBasketTotals();
+        const pctEl = document.getElementById('basketTotalPct');
+        pctEl.textContent = basket.count > 0 ? formatPct(basket.pct) : '—';
+        pctEl.className = 'text-xl font-extrabold tabular-nums ' +
+          (basket.pct > 0.2 ? 'text-rose-400' : basket.pct < -0.2 ? 'text-emerald-400' : 'text-teal-300');
+
+        document.getElementById('basketStartTotal').textContent = formatTL(basket.startTotal);
+        document.getElementById('basketEndTotal').textContent = formatTL(basket.endTotal);
+        document.getElementById('basketDiffTotal').textContent =
+          (basket.diff > 0 ? '+' : '') + formatTL(basket.diff);
+
+        const cont = document.getElementById('basketItemsContainer');
+        if (basket.count === 0) {
+          cont.innerHTML = `<div class="py-12 text-center">
+            <i data-lucide="shopping-basket" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+            <p class="text-sm font-semibold text-slate-700">Sepetiniz şu an boş.</p>
+            <p class="text-xs text-slate-500 mt-1">Ürün listesindeki + butonuna basarak kendi enflasyon sepetinizi oluşturabilirsiniz.</p>
+          </div>`;
+          if (window.lucide) lucide.createIcons();
+          return;
+        }
+
+        cont.innerHTML = basket.rows.map(({ prod, qty, m }) => `
+          <div class="rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-3 bg-white">
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-slate-900 truncate"><span class="text-slate-500 font-semibold">${prod.brand}</span> ${prod.name}</div>
+              <div class="text-[11px] text-slate-500 tabular-nums">${formatTL(m.first.price * qty)} → <strong class="text-slate-800">${formatTL(m.last.price * qty)}</strong></div>
+              <span class="inline-flex mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold border tabular-nums ${badgeClass(m.packPct)}">${formatPct(m.packPct)}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-qty-minus="${prod.id}" class="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-sm">−</button>
+              <span class="w-6 text-center text-sm font-bold text-slate-900 tabular-nums">${qty}</span>
+              <button type="button" data-qty-plus="${prod.id}" class="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-sm">+</button>
+            </div>
+          </div>
+        `).join('');
+
+        cont.querySelectorAll('[data-qty-minus]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.qtyMinus;
+            if ((state.basket[id] || 0) <= 1) delete state.basket[id];
+            else state.basket[id] -= 1;
+            saveBasket();
+            renderAll();
+            renderBasketDrawer();
+          });
+        });
+        cont.querySelectorAll('[data-qty-plus]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.qtyPlus;
+            state.basket[id] = (state.basket[id] || 0) + 1;
+            saveBasket();
+            renderAll();
+            renderBasketDrawer();
+          });
+        });
+      }
+
+      function populateBrandDropdown() {
+        const sel = document.getElementById('brandNameFilter');
+        if (sel.options.length > 1) return;
+        BRANDS.forEach(b => {
+          const opt = document.createElement('option');
+          opt.value = b;
+          opt.textContent = b;
+          sel.appendChild(opt);
+        });
+      }
+
+      function renderAll() {
+        populateBrandDropdown();
+        renderRangeControls();
+        renderCategoryPills();
+        const items = getFilteredMetrics();
+        renderKPIs(items);
+        renderProductViews(items);
+        if (state.activeProductId) {
+          const p = RAW_PRODUCTS.find(x => x.id === state.activeProductId);
+          if (p) updateModalChart(computeMetrics(p, state.startDate, state.endDate));
+        }
+      }
+
+      // --- Olay Dinleyicileri ---
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.range;
+          state.rangeKey = key;
+          if (key === '7d') { state.startDate = addDays(MAX_DATE, -7); state.endDate = MAX_DATE; }
+          else if (key === '30d') { state.startDate = addDays(MAX_DATE, -30); state.endDate = MAX_DATE; }
+          else if (key === '90d') { state.startDate = addDays(MAX_DATE, -90); state.endDate = MAX_DATE; }
+          else if (key === '180d') { state.startDate = addDays(MAX_DATE, -180); state.endDate = MAX_DATE; }
+          else if (key === '365d') { state.startDate = MIN_DATE; state.endDate = MAX_DATE; }
+          renderAll();
+        });
+      });
+
+      document.getElementById('applyCustomDateBtn').addEventListener('click', () => {
+        const s = document.getElementById('startDateInput').value;
+        const e = document.getElementById('endDateInput').value;
+        if (!s || !e) { showToast('Lütfen başlangıç ve bitiş tarihi seçin.'); return; }
+        if (s >= e) { showToast('Başlangıç tarihi bitiş tarihinden önce olmalıdır.'); return; }
+        state.startDate = s;
+        state.endDate = e;
+        renderAll();
+        showToast('Özel tarih aralığı uygulandı.');
+      });
+
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        renderAll();
+      });
+      document.getElementById('brandNameFilter').addEventListener('change', (e) => {
+        state.brandName = e.target.value;
+        renderAll();
+      });
+      document.getElementById('brandFilter').addEventListener('change', (e) => {
+        state.brand = e.target.value;
+        renderAll();
+      });
+      document.getElementById('shrinkFilter').addEventListener('change', (e) => {
+        state.shrink = e.target.value;
+        renderAll();
+      });
+      document.getElementById('sortSelect').addEventListener('change', (e) => {
+        state.sort = e.target.value;
+        renderAll();
+      });
+      document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+        state.search = '';
+        state.category = 'Tümü';
+        state.brandName = 'all';
+        state.brand = 'all';
+        state.shrink = 'all';
+        document.getElementById('searchInput').value = '';
+        document.getElementById('brandNameFilter').value = 'all';
+        document.getElementById('brandFilter').value = 'all';
+        document.getElementById('shrinkFilter').value = 'all';
+        renderAll();
+      });
+
+      document.getElementById('kpiTopBtn').addEventListener('click', (e) => {
+        const pid = e.currentTarget.dataset.pid;
+        if (pid) openDetailModal(pid);
+      });
+      document.getElementById('kpiLowBtn').addEventListener('click', (e) => {
+        const pid = e.currentTarget.dataset.pid;
+        if (pid) openDetailModal(pid);
+      });
+      document.getElementById('kpiBasketBtn').addEventListener('click', () => {
+        renderBasketDrawer();
+        document.getElementById('basketModal').classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+      });
+
+      document.getElementById('closeDetailBtn').addEventListener('click', closeDetailModal);
+      document.getElementById('detailModal').addEventListener('click', (e) => {
+        if (e.target.id === 'detailModal') closeDetailModal();
+      });
+
+      document.getElementById('modeUnitBtn').addEventListener('click', () => {
+        state.chartMode = 'unit';
+        if (state.activeProductId) {
+          const p = RAW_PRODUCTS.find(x => x.id === state.activeProductId);
+          if (p) updateModalChart(computeMetrics(p, state.startDate, state.endDate));
+        }
+      });
+      document.getElementById('modePackBtn').addEventListener('click', () => {
+        state.chartMode = 'pack';
+        if (state.activeProductId) {
+          const p = RAW_PRODUCTS.find(x => x.id === state.activeProductId);
+          if (p) updateModalChart(computeMetrics(p, state.startDate, state.endDate));
+        }
+      });
+      document.getElementById('modalBasketToggleBtn').addEventListener('click', () => {
+        if (state.activeProductId) toggleBasketItem(state.activeProductId);
+      });
+
+      document.getElementById('openBasketBtn').addEventListener('click', () => {
+        renderBasketDrawer();
+        document.getElementById('basketModal').classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+      });
+      document.getElementById('closeBasketBtn').addEventListener('click', () => {
+        document.getElementById('basketModal').classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+      });
+      document.getElementById('basketModal').addEventListener('click', (e) => {
+        if (e.target.id === 'basketModal') {
+          document.getElementById('basketModal').classList.add('hidden');
+          document.body.classList.remove('overflow-hidden');
+        }
+      });
+      document.getElementById('clearBasketBtn').addEventListener('click', () => {
+        state.basket = {};
+        saveBasket();
+        renderAll();
+        renderBasketDrawer();
+        showToast('Sepet temizlendi.');
+      });
+      document.getElementById('resetBasketBtn').addEventListener('click', () => {
+        state.basket = { ...DEFAULT_BASKET };
+        saveBasket();
+        renderAll();
+        renderBasketDrawer();
+        showToast('Örnek sepet yüklendi.');
+      });
+
+      // --- Geri Bildirim / Hata Bildir ---
+      let fbState = {
+        type: 'Genel Öneri',
+        rating: null,
+        entries: loadFeedbackEntries(),
+        lastSummary: ''
+      };
+
+      function loadFeedbackEntries() {
+        try {
+          const raw = localStorage.getItem('rafiz_mvp_feedback');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) return parsed;
+          }
+        } catch (e) { /* ignore */ }
+        return [];
+      }
+
+      function saveFeedbackEntries() {
+        try {
+          localStorage.setItem('rafiz_mvp_feedback', JSON.stringify(fbState.entries));
+        } catch (e) { /* ignore */ }
+      }
+
+      function copyTextSafe(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopy(text));
+        }
+        return Promise.resolve(fallbackCopy(text));
+      }
+
+      function fallbackCopy(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return ok;
+        } catch (e) { return false; }
+      }
+
+      function formatEntryText(entry) {
+        const ratingLine = entry.rating ? `Puan: ${entry.rating}/5` : 'Puan: Belirtilmedi';
+        const contactLine = entry.contact ? `Gönderen: ${entry.contact}` : 'Gönderen: Anonim';
+        return [
+          `[Rafİz Test Bildirimi]`,
+          `Tür: ${entry.type}`,
+          `Tarih: ${entry.timestamp}`,
+          ratingLine,
+          contactLine,
+          `Bağlam: ${entry.context}`,
+          `Mesaj: ${entry.message}`
+        ].join('\n');
+      }
+
+      function updateFbSavedCount() {
+        document.getElementById('fbSavedCount').textContent = fbState.entries.length;
+      }
+
+      function setFbTab(tab) {
+        const form = document.getElementById('feedbackForm');
+        const success = document.getElementById('fbSuccessPanel');
+        const list = document.getElementById('fbListPanel');
+        const tForm = document.getElementById('fbTabFormBtn');
+        const tList = document.getElementById('fbTabListBtn');
+
+        if (tab === 'list') {
+          form.classList.add('hidden');
+          success.classList.add('hidden');
+          list.classList.remove('hidden');
+          tList.className = 'px-3 py-2 text-xs font-bold border-b-2 border-teal-600 text-teal-700 transition';
+          tForm.className = 'px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition';
+          renderFbList();
+        } else {
+          list.classList.add('hidden');
+          success.classList.add('hidden');
+          form.classList.remove('hidden');
+          tForm.className = 'px-3 py-2 text-xs font-bold border-b-2 border-teal-600 text-teal-700 transition';
+          tList.className = 'px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition';
+        }
+      }
+
+      function renderFbList() {
+        const box = document.getElementById('fbListItems');
+        const clearBtn = document.getElementById('fbClearAllBtn');
+        const copyBtn = document.getElementById('fbCopyAllBtn');
+        if (fbState.entries.length === 0) {
+          box.innerHTML = `<div class="py-8 text-center text-xs text-slate-500">Henüz kaydedilmiş bildirim yok.</div>`;
+          clearBtn.disabled = true;
+          copyBtn.disabled = true;
+          clearBtn.classList.add('opacity-40');
+          copyBtn.classList.add('opacity-40');
+          return;
+        }
+        clearBtn.disabled = false;
+        copyBtn.disabled = false;
+        clearBtn.classList.remove('opacity-40');
+        copyBtn.classList.remove('opacity-40');
+
+        box.innerHTML = fbState.entries.map(e => `
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-800">${e.type}${e.rating ? ' • ' + e.rating + '/5' : ''}</span>
+              <span class="text-[10px] text-slate-400 tabular-nums">${e.timestamp}</span>
+            </div>
+            <p class="text-slate-700 whitespace-pre-wrap break-words">${e.message.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+            <div class="text-[10px] text-slate-400">${e.contact ? e.contact + ' • ' : ''}${e.context}</div>
+          </div>
+        `).join('');
+      }
+
+      function openFeedbackModal() {
+        updateFbSavedCount();
+        setFbTab('form');
+        document.getElementById('feedbackModal').classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function closeFeedbackModal() {
+        document.getElementById('feedbackModal').classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+      }
+
+      document.getElementById('openFeedbackHeaderBtn').addEventListener('click', openFeedbackModal);
+      document.getElementById('openFeedbackFooterBtn').addEventListener('click', openFeedbackModal);
+      document.getElementById('closeFeedbackBtn').addEventListener('click', closeFeedbackModal);
+      document.getElementById('fbCancelBtn').addEventListener('click', closeFeedbackModal);
+      document.getElementById('feedbackModal').addEventListener('click', (e) => {
+        if (e.target.id === 'feedbackModal') closeFeedbackModal();
+      });
+
+      document.getElementById('fbTabFormBtn').addEventListener('click', () => setFbTab('form'));
+      document.getElementById('fbTabListBtn').addEventListener('click', () => setFbTab('list'));
+
+      document.querySelectorAll('.fb-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          fbState.type = btn.dataset.fbType;
+          document.querySelectorAll('.fb-type-btn').forEach(b => {
+            const active = b.dataset.fbType === fbState.type;
+            b.className = 'fb-type-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition ' +
+              (active ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50');
+          });
+        });
+      });
+
+      document.querySelectorAll('.fb-rating-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = Number(btn.dataset.rating);
+          fbState.rating = fbState.rating === val ? null : val;
+          document.querySelectorAll('.fb-rating-btn').forEach(b => {
+            const active = Number(b.dataset.rating) === fbState.rating;
+            b.className = 'fb-rating-btn flex-1 py-1.5 rounded-xl border text-sm font-bold transition ' +
+              (active ? 'bg-slate-900 text-white border-slate-900' : 'border-slate-200 text-slate-600 hover:bg-slate-50');
+          });
+        });
+      });
+
+      document.getElementById('feedbackForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const msg = document.getElementById('fbMessageInput').value.trim();
+        if (!msg) {
+          showToast('Lütfen kısa bir açıklama yazın.');
+          return;
+        }
+        const contact = document.getElementById('fbContactInput').value.trim();
+        const ctxParts = [
+          `${state.startDate}..${state.endDate}`,
+          `Kat: ${state.category}`
+        ];
+        if (state.brandName !== 'all') ctxParts.push(`Marka: ${state.brandName}`);
+        if (state.search.trim()) ctxParts.push(`Ara: "${state.search.trim()}"`);
+
+        const entry = {
+          id: 'fb_' + Date.now(),
+          type: fbState.type,
+          rating: fbState.rating,
+          message: msg,
+          contact,
+          context: ctxParts.join(' | '),
+          timestamp: new Date().toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })
+        };
+
+        fbState.entries.unshift(entry);
+        saveFeedbackEntries();
+        updateFbSavedCount();
+        fbState.lastSummary = formatEntryText(entry);
+
+        document.getElementById('fbSummaryPreview').textContent = fbState.lastSummary;
+        document.getElementById('feedbackForm').classList.add('hidden');
+        document.getElementById('fbSuccessPanel').classList.remove('hidden');
+        document.getElementById('fbMessageInput').value = '';
+        fbState.rating = null;
+        document.querySelectorAll('.fb-rating-btn').forEach(b => {
+          b.className = 'fb-rating-btn flex-1 py-1.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50 transition';
+        });
+        if (window.lucide) lucide.createIcons();
+        showToast('Geri bildirimin kaydedildi.');
+      });
+
+      document.getElementById('fbCopySummaryBtn').addEventListener('click', () => {
+        copyTextSafe(fbState.lastSummary).then(ok => {
+          showToast(ok ? 'Bildirim metni kopyalandı.' : 'Kopyalama başarısız oldu, metni seçip kopyalayabilirsin.');
+        });
+      });
+
+      document.getElementById('fbNewEntryBtn').addEventListener('click', () => {
+        setFbTab('form');
+      });
+
+      document.getElementById('fbCopyAllBtn').addEventListener('click', () => {
+        const allText = fbState.entries.map(formatEntryText).join('\n\n---\n\n');
+        copyTextSafe(allText).then(ok => {
+          showToast(ok ? 'Tüm bildirimler kopyalandı.' : 'Kopyalama başarısız oldu.');
+        });
+      });
+
+      document.getElementById('fbClearAllBtn').addEventListener('click', () => {
+        fbState.entries = [];
+        saveFeedbackEntries();
+        updateFbSavedCount();
+        renderFbList();
+        showToast('Kaydedilen bildirimler temizlendi.');
+      });
+
+      updateFbSavedCount();
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!document.getElementById('feedbackModal').classList.contains('hidden')) closeFeedbackModal();
+          if (!document.getElementById('detailModal').classList.contains('hidden')) closeDetailModal();
+          if (!document.getElementById('basketModal').classList.contains('hidden')) {
+            document.getElementById('basketModal').classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+          }
+        }
+      });
+
+      // Başlat
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
