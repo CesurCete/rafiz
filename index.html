@@ -170,10 +170,12 @@
             <option value="Ulusal Marka">Ulusal Marka</option>
           </select>
 
-          <select id="shrinkFilter" aria-label="Gramaj Durumu"
+          <select id="shrinkFilter" aria-label="Durum Filtresi"
             class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/30">
             <option value="all">Tüm Paketler</option>
             <option value="shrink">Sadece Gramaj Düşenler</option>
+            <option value="low90">90 Günün En Düşükleri</option>
+            <option value="high90">90 Günün Zirvesindekiler</option>
           </select>
 
           <select id="sortSelect" aria-label="Sıralama"
@@ -196,10 +198,17 @@
       <div class="flex items-center gap-2">
         <span id="resultCountText" class="font-semibold text-slate-700 tabular-nums">0 ürün</span>
         <span>•</span>
-        <span>Detaylı grafik ve market karşılaştırması için bir ürüne tıklayın.</span>
+        <span>Detaylı grafik ve marka karşılaştırması için bir ürüne tıklayın.</span>
       </div>
-      <div class="flex items-center gap-2">
-        <span class="inline-flex items-center gap-1 text-amber-700 font-medium">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="inline-flex items-center gap-1.5">
+          <i data-lucide="git-compare-arrows" class="w-3.5 h-3.5 text-teal-600"></i>
+          <select id="quickCompareSelect" aria-label="Marka Kıyasla"
+            class="px-2.5 py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-50 text-xs font-semibold text-teal-900 focus:outline-none focus:ring-2 focus:ring-teal-500/30 transition cursor-pointer">
+            <option value="">Marka Kıyasla...</option>
+          </select>
+        </div>
+        <span class="hidden lg:inline-flex items-center gap-1 text-amber-700 font-medium">
           <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
           Birim fiyat artışı, gramaj küçülmesini de içerir.
         </span>
@@ -309,6 +318,25 @@
           </div>
         </div>
 
+        <!-- 90 Günlük Fiyat Konumu -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-800">90 Günlük Birim Fiyat Aralığı</span>
+              <span id="modal90Badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border">—</span>
+            </div>
+            <span id="modal90Text" class="text-[11px] text-slate-500 tabular-nums">—</span>
+          </div>
+          <div class="relative h-2.5 rounded-full bg-slate-200 overflow-hidden">
+            <div id="modal90BarFill" class="absolute inset-y-0 left-0 rounded-full bg-teal-500 transition-all"></div>
+            <div id="modal90Marker" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-slate-900 border-2 border-white shadow"></div>
+          </div>
+          <div class="flex items-center justify-between text-[10px] text-slate-500 tabular-nums">
+            <span id="modal90MinLabel">En düşük: —</span>
+            <span id="modal90MaxLabel">En yüksek: —</span>
+          </div>
+        </div>
+
         <!-- Grafik ve Mod Anahtarı -->
         <div class="rounded-2xl border border-slate-200 p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -321,15 +349,38 @@
               <button id="modePackBtn" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold transition">Paket Fiyatı</button>
             </div>
           </div>
+
+          <!-- Çoklu Marka Kıyaslama Seçici -->
+          <div id="modalCompareBar" class="hidden pt-2 border-t border-slate-100 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-700 inline-flex items-center gap-1">
+                <i data-lucide="layers" class="w-3.5 h-3.5 text-teal-600"></i>
+                Aynı üründeki diğer markaları grafiğe ekle:
+              </span>
+              <button id="modalCompareAllBtn" type="button" class="text-[11px] font-semibold text-teal-700 hover:underline">Tümünü Ekle</button>
+            </div>
+            <div id="modalComparePills" class="flex flex-wrap items-center gap-1.5"></div>
+          </div>
+
           <div class="chart-wrap">
             <canvas id="detailChart"></canvas>
           </div>
-        </div>
 
-        <!-- Market Bazlı Karşılaştırma -->
-        <div class="space-y-2.5">
-          <h3 class="text-sm font-bold text-slate-900">Market Bazlı Güncel Karşılaştırma</h3>
-          <div id="modalMarketsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+          <!-- Seçili Markalar Kıyaslama Tablosu -->
+          <div id="modalCompareTableWrap" class="hidden pt-3 border-t border-slate-100 overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                  <th class="py-1.5 pr-2">Marka</th>
+                  <th class="py-1.5 px-2 text-right">Dönem Başı</th>
+                  <th class="py-1.5 px-2 text-right">Dönem Sonu</th>
+                  <th class="py-1.5 px-2 text-right">Birim Fiyat</th>
+                  <th class="py-1.5 pl-2 text-right">Değişim</th>
+                </tr>
+              </thead>
+              <tbody id="modalCompareTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
         </div>
 
         <div class="flex items-center justify-between pt-2 border-t border-slate-100">
@@ -530,7 +581,7 @@
         return points;
       }
 
-      // 10 kategoride 34 marka bazlı temsili ürün (örnek/simüle edilmiş veriler)
+      // 10 kategoride 100 marka bazlı temsili ürün (örnek/simüle edilmiş veriler)
       const RAW_PRODUCTS = [
         // 1. Süt, Süt Ürünleri ve Yumurta
         {
@@ -751,6 +802,425 @@
           barcode: '8690010002145', unitLabel: '100 ml', defaultSize: 0.75, sizeText: '75 ml',
           markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.99, 'Market D': 1.06 },
           series: generateSeries(64.90, 35, 0.018, 0.01, 20, null)
+        },
+        // --- Eklenen Yeni Ürün ve Markalar (33 ürün) ---
+        // Süt ve Yumurta
+        {
+          id: 'p21', name: 'Tam Yağlı UHT Süt', brand: 'Sek', category: 'Süt ve Yumurta', brandType: 'Ulusal Marka',
+          barcode: '8690001001043', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.98, 'Market D': 1.05 },
+          series: generateSeries(39.90, 37, 0.015, 0.011, 35, null)
+        },
+        {
+          id: 'p22', name: 'Tam Yağlı Yoğurt', brand: 'Sütaş', category: 'Süt ve Yumurta', brandType: 'Ulusal Marka',
+          barcode: '8690001003011', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.97, 'Market D': 1.04 },
+          series: generateSeries(54.90, 33, 0.014, 0.01, 36, null)
+        },
+        {
+          id: 'p23', name: 'Süzme Yoğurt', brand: 'Eker', category: 'Süt ve Yumurta', brandType: 'Ulusal Marka',
+          barcode: '8690001003028', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.99, 'Market D': 1.06 },
+          series: generateSeries(52.50, 35, 0.016, 0.011, 37, null)
+        },
+        {
+          id: 'p24', name: "Yumurta (M Boy 15'li)", brand: 'Keskinoğlu', category: 'Süt ve Yumurta', brandType: 'Ulusal Marka',
+          barcode: '8690001004018', unitLabel: 'adet', defaultSize: 15, sizeText: "15'li",
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.96, 'Market D': 1.05 },
+          series: generateSeries(74.90, 41, 0.025, 0.03, 38, null)
+        },
+        // Temel Gıda
+        {
+          id: 'p25', name: 'Spagetti Makarna', brand: 'Barilla', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002003017', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.98, 'Market D': 1.04 },
+          series: generateSeries(32.90, 29, 0.015, 0.008, 39, null)
+        },
+        {
+          id: 'p26', name: 'Spagetti Makarna', brand: 'Filiz', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002003024', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.97, 'Market D': 1.02 },
+          series: generateSeries(21.50, 25, 0.014, 0.009, 40, null)
+        },
+        {
+          id: 'p27', name: 'Çok Amaçlı Buğday Unu', brand: 'Söke', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002004014', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.97, 'Market D': 1.04 },
+          series: generateSeries(26.90, 22, 0.013, 0.008, 41, null)
+        },
+        {
+          id: 'p28', name: 'Toz Şeker', brand: 'Türkşeker', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002005011', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.01, 'Market C': 0.99, 'Market D': 1.03 },
+          series: generateSeries(37.50, 20, 0.01, 0.005, 42, null)
+        },
+        {
+          id: 'p29', name: 'Pilavlık Bulgur', brand: 'Duru', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002006018', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.98, 'Market D': 1.04 },
+          series: generateSeries(34.90, 26, 0.015, 0.009, 43, null)
+        },
+        // Yağlar
+        {
+          id: 'p30', name: 'Ayçiçek Yağı', brand: 'Orkide', category: 'Yağlar', brandType: 'Ulusal Marka',
+          barcode: '8690003001075', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.97, 'Market D': 1.04 },
+          series: generateSeries(67.90, 40, 0.019, 0.014, 44, null)
+        },
+        {
+          id: 'p31', name: 'Tereyağı', brand: 'Sütaş', category: 'Yağlar', brandType: 'Ulusal Marka',
+          barcode: '8690003003010', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.98, 'Market D': 1.05 },
+          series: generateSeries(189.00, 34, 0.018, 0.012, 45, null)
+        },
+        // Ekmek ve Kahvaltılık
+        {
+          id: 'p32', name: 'Siyah Zeytin (Sele)', brand: 'Marmarabirlik', category: 'Ekmek ve Kahvaltılık', brandType: 'Ulusal Marka',
+          barcode: '8690004003014', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.97, 'Market D': 1.03 },
+          series: generateSeries(129.00, 31, 0.016, 0.012, 46, null)
+        },
+        {
+          id: 'p33', name: 'Çiçek Balı', brand: 'Balparmak', category: 'Ekmek ve Kahvaltılık', brandType: 'Ulusal Marka',
+          barcode: '8690004004011', unitLabel: 'kg', defaultSize: 0.45, sizeText: '450 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.98, 'Market D': 1.06 },
+          series: generateSeries(179.00, 36, 0.017, 0.01, 47, null)
+        },
+        {
+          id: 'p34', name: 'Tam Buğday Tost Ekmeği', brand: 'Uno', category: 'Ekmek ve Kahvaltılık', brandType: 'Ulusal Marka',
+          barcode: '8690004005018', unitLabel: 'kg', defaultSize: 0.4, sizeText: '400 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.99, 'Market D': 1.04 },
+          series: generateSeries(49.50, 28, 0.013, 0.008, 48, null)
+        },
+        {
+          id: 'p35', name: 'Yulaf Ezmesi', brand: 'Eti Lifalif', category: 'Ekmek ve Kahvaltılık', brandType: 'Ulusal Marka',
+          barcode: '8690004006015', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.96, 'Market D': 1.05 },
+          series: generateSeries(46.90, 27, 0.014, 0.009, 49, null)
+        },
+        // Et ve Tavuk
+        {
+          id: 'p36', name: 'Kangal Dana Sucuk', brand: 'Namet', category: 'Et ve Tavuk', brandType: 'Ulusal Marka',
+          barcode: '8690005003015', unitLabel: 'kg', defaultSize: 0.25, sizeText: '250 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.97, 'Market D': 1.05 },
+          series: generateSeries(189.00, 35, 0.019, 0.014, 50, null)
+        },
+        {
+          id: 'p37', name: 'Kangal Dana Sucuk', brand: 'Pınar', category: 'Et ve Tavuk', brandType: 'Ulusal Marka',
+          barcode: '8690005003022', unitLabel: 'kg', defaultSize: 0.25, sizeText: '250 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.98, 'Market D': 1.04 },
+          series: generateSeries(199.00, 38, 0.018, 0.013, 51, null)
+        },
+        {
+          id: 'p38', name: 'Bütün Tavuk', brand: 'Şenpiliç', category: 'Et ve Tavuk', brandType: 'Ulusal Marka',
+          barcode: '8690005004012', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 0.97, 'Market C': 1.02, 'Market D': 1.03 },
+          series: generateSeries(94.90, 24, 0.025, 0.02, 52, null)
+        },
+        // Sebze ve Meyve
+        {
+          id: 'p39', name: 'Kuru Soğan', brand: 'Manav Seçimi', category: 'Sebze ve Meyve', brandType: 'Market Markası',
+          barcode: '8690006003010', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.06, 'Market C': 0.93, 'Market D': 1.04 },
+          series: generateSeries(18.90, 9, 0.04, 0.11, 53, null)
+        },
+        {
+          id: 'p40', name: 'Salatalık', brand: 'Manav Seçimi', category: 'Sebze ve Meyve', brandType: 'Market Markası',
+          barcode: '8690006004017', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.95, 'Market D': 1.03 },
+          series: generateSeries(39.90, 16, 0.05, 0.15, 54, null)
+        },
+        {
+          id: 'p41', name: 'Muz (Yerli)', brand: 'Manav Seçimi', category: 'Sebze ve Meyve', brandType: 'Market Markası',
+          barcode: '8690006005014', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.96, 'Market D': 1.05 },
+          series: generateSeries(64.90, 22, 0.03, 0.06, 55, null)
+        },
+        // İçecekler
+        {
+          id: 'p42', name: 'Yellow Label Siyah Çay', brand: 'Lipton', category: 'İçecekler', brandType: 'Ulusal Marka',
+          barcode: '8690007001055', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.98, 'Market D': 1.05 },
+          series: generateSeries(209.00, 39, 0.015, 0.01, 56, null)
+        },
+        {
+          id: 'p43', name: 'Doğal Kaynak Suyu', brand: 'Erikli', category: 'İçecekler', brandType: 'Ulusal Marka',
+          barcode: '8690007003012', unitLabel: 'L', defaultSize: 1.5, sizeText: '1,5 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.96, 'Market D': 1.03 },
+          series: generateSeries(12.50, 28, 0.014, 0.008, 57, null)
+        },
+        {
+          id: 'p44', name: "Sade Maden Suyu (6'lı)", brand: 'Beypazarı', category: 'İçecekler', brandType: 'Ulusal Marka',
+          barcode: '8690007004019', unitLabel: 'L', defaultSize: 1.2, sizeText: '6×200 ml',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.98, 'Market D': 1.04 },
+          series: generateSeries(34.50, 25, 0.013, 0.008, 58, null)
+        },
+        {
+          id: 'p45', name: 'Gazlı İçecek (Kola)', brand: 'Coca-Cola', category: 'İçecekler', brandType: 'Ulusal Marka',
+          barcode: '8690007005016', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.97, 'Market D': 1.06 },
+          series: generateSeries(32.50, 36, 0.016, 0.01, 59, null)
+        },
+        // Salça ve Konserve
+        {
+          id: 'p46', name: 'Domates Salçası', brand: 'Tat', category: 'Salça ve Konserve', brandType: 'Ulusal Marka',
+          barcode: '8690008001068', unitLabel: 'kg', defaultSize: 0.83, sizeText: '830 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.98, 'Market D': 1.04 },
+          series: generateSeries(56.90, 29, 0.015, 0.01, 60, null)
+        },
+        {
+          id: 'p47', name: 'Üzüm Sirkesi', brand: 'Fersan', category: 'Salça ve Konserve', brandType: 'Ulusal Marka',
+          barcode: '8690008003017', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.97, 'Market D': 1.02 },
+          series: generateSeries(39.90, 23, 0.014, 0.009, 61, null)
+        },
+        // Temizlik
+        {
+          id: 'p48', name: 'Toz Çamaşır Deterjanı', brand: 'Ariel', category: 'Temizlik', brandType: 'Ulusal Marka',
+          barcode: '8690009003012', unitLabel: 'kg', defaultSize: 4, sizeText: '4 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.97, 'Market D': 1.03 },
+          series: generateSeries(219.00, 34, 0.019, 0.013, 62, null)
+        },
+        {
+          id: 'p49', name: 'Çamaşır Yumuşatıcı', brand: 'Yumoş', category: 'Temizlik', brandType: 'Ulusal Marka',
+          barcode: '8690009004019', unitLabel: 'L', defaultSize: 1.44, sizeText: '1,44 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.98, 'Market D': 1.05 },
+          series: generateSeries(94.90, 31, 0.017, 0.012, 63, null)
+        },
+        {
+          id: 'p50', name: 'Çamaşır Suyu', brand: 'Domestos', category: 'Temizlik', brandType: 'Ulusal Marka',
+          barcode: '8690009005016', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.96, 'Market D': 1.04 },
+          series: generateSeries(49.90, 28, 0.016, 0.01, 64, null)
+        },
+        // Kişisel Bakım ve Kağıt
+        {
+          id: 'p51', name: 'Tuvalet Kağıdı (3 Katlı)', brand: 'Papia', category: 'Kişisel Bakım ve Kağıt', brandType: 'Ulusal Marka',
+          barcode: '8690010001086', unitLabel: 'rulo', defaultSize: 16, sizeText: "16'lı",
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.98, 'Market D': 1.04 },
+          series: generateSeries(149.00, 29, 0.018, 0.013, 65, null)
+        },
+        {
+          id: 'p52', name: 'Şampuan', brand: 'Head & Shoulders', category: 'Kişisel Bakım ve Kağıt', brandType: 'Ulusal Marka',
+          barcode: '8690010003012', unitLabel: 'L', defaultSize: 0.4, sizeText: '400 ml',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.97, 'Market D': 1.06 },
+          series: generateSeries(139.00, 36, 0.019, 0.012, 66, null)
+        },
+        {
+          id: 'p53', name: 'Pro-Expert Diş Macunu', brand: 'Ipana', category: 'Kişisel Bakım ve Kağıt', brandType: 'Ulusal Marka',
+          barcode: '8690010004019', unitLabel: '100 ml', defaultSize: 0.75, sizeText: '75 ml',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.98, 'Market D': 1.05 },
+          series: generateSeries(74.90, 33, 0.017, 0.011, 67, null)
+        },
+        // --- Eklenen Makarna Markaları (9 ürün) ---
+        {
+          id: 'p54', name: 'Spagetti Makarna', brand: "Nuh'un Ankara", category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002003031', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.98, 'Market D': 1.04 },
+          series: generateSeries(23.50, 27, 0.014, 0.008, 68, null)
+        },
+        {
+          id: 'p55', name: 'Spagetti Makarna', brand: 'Pastavilla', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002003048', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.97, 'Market D': 1.05 },
+          series: generateSeries(26.90, 28, 0.015, 0.009, 69, null)
+        },
+        {
+          id: 'p56', name: 'Spagetti Makarna', brand: 'Selva', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002003055', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.98, 'Market D': 1.02 },
+          series: generateSeries(19.90, 26, 0.014, 0.009, 70, null)
+        },
+        {
+          id: 'p57', name: 'Spagetti Makarna', brand: 'Oba', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002003062', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.97, 'Market D': 1.03 },
+          series: generateSeries(18.50, 24, 0.013, 0.008, 71, null)
+        },
+        {
+          id: 'p58', name: 'Spagetti Makarna', brand: 'Piyale', category: 'Temel Gıda', brandType: 'Market Markası',
+          barcode: '8690002003079', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.01, 'Market C': 0.99, 'Market D': 1.02 },
+          series: generateSeries(14.50, 23, 0.012, 0.007, 72, null)
+        },
+        {
+          id: 'p59', name: 'Spagetti Makarna', brand: 'Cardella', category: 'Temel Gıda', brandType: 'Market Markası',
+          barcode: '8690002003086', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.98, 'Market D': 1.03 },
+          series: generateSeries(13.90, 22, 0.012, 0.007, 73, null)
+        },
+        {
+          id: 'p60', name: 'Spagetti Makarna', brand: 'Bendo', category: 'Temel Gıda', brandType: 'Market Markası',
+          barcode: '8690002003093', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.01, 'Market C': 0.99, 'Market D': 1.02 },
+          series: generateSeries(13.50, 21, 0.012, 0.007, 74, null)
+        },
+        {
+          id: 'p61', name: 'Burgu Makarna', brand: 'Mutlu', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002003109', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.97, 'Market D': 1.04 },
+          series: generateSeries(19.50, 25, 0.013, 0.008, 75, null)
+        },
+        {
+          id: 'p62', name: 'Kalem Makarna', brand: 'Arbella', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002003116', unitLabel: 'kg', defaultSize: 0.5, sizeText: '500 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.98, 'Market D': 1.03 },
+          series: generateSeries(20.90, 26, 0.014, 0.008, 76, null)
+        },
+        // --- 100 Ürüne Tamamlayan Ek Ürünler (24 ürün) ---
+        // Süt ve Yumurta
+        {
+          id: 'p63', name: 'Labne Peynir', brand: 'İçim', category: 'Süt ve Yumurta', brandType: 'Ulusal Marka',
+          barcode: '8690001005015', unitLabel: 'kg', defaultSize: 0.2, sizeText: '200 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.98, 'Market D': 1.05 },
+          series: generateSeries(34.90, 32, 0.015, 0.01, 77, null)
+        },
+        {
+          id: 'p64', name: 'Labne Peynir', brand: 'Pınar', category: 'Süt ve Yumurta', brandType: 'Ulusal Marka',
+          barcode: '8690001005022', unitLabel: 'kg', defaultSize: 0.2, sizeText: '200 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.97, 'Market D': 1.06 },
+          series: generateSeries(37.50, 34, 0.016, 0.01, 78, null)
+        },
+        // Temel Gıda
+        {
+          id: 'p65', name: 'Nohut', brand: 'Saban', category: 'Temel Gıda', brandType: 'Market Markası',
+          barcode: '8690002007015', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.02, 'Market C': 0.98, 'Market D': 1.03 },
+          series: generateSeries(54.90, 26, 0.014, 0.008, 79, null)
+        },
+        {
+          id: 'p66', name: 'Nohut', brand: 'Duru', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002007022', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.97, 'Market D': 1.05 },
+          series: generateSeries(66.50, 29, 0.015, 0.009, 80, null)
+        },
+        {
+          id: 'p67', name: 'Kuru Fasulye', brand: 'Reis', category: 'Temel Gıda', brandType: 'Ulusal Marka',
+          barcode: '8690002008012', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.98, 'Market D': 1.04 },
+          series: generateSeries(74.90, 31, 0.015, 0.01, 81, null)
+        },
+        // Yağlar
+        {
+          id: 'p68', name: 'Ayçiçek Yağı (5 L)', brand: 'Biryağ', category: 'Yağlar', brandType: 'Ulusal Marka',
+          barcode: '8690003004017', unitLabel: 'L', defaultSize: 5, sizeText: '5 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.97, 'Market D': 1.04 },
+          series: generateSeries(299.00, 39, 0.018, 0.013, 82, null)
+        },
+        {
+          id: 'p69', name: 'Margarin (Kase)', brand: 'Becel', category: 'Yağlar', brandType: 'Ulusal Marka',
+          barcode: '8690003005014', unitLabel: 'kg', defaultSize: 0.25, sizeText: '250 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.98, 'Market D': 1.05 },
+          series: generateSeries(34.50, 28, 0.014, 0.009, 83, null)
+        },
+        // Ekmek ve Kahvaltılık
+        {
+          id: 'p70', name: 'Tahin', brand: 'Koska', category: 'Ekmek ve Kahvaltılık', brandType: 'Ulusal Marka',
+          barcode: '8690004007012', unitLabel: 'kg', defaultSize: 0.3, sizeText: '300 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.97, 'Market D': 1.04 },
+          series: generateSeries(84.90, 33, 0.016, 0.01, 84, null)
+        },
+        {
+          id: 'p71', name: 'Üzüm Pekmezi', brand: 'Torku', category: 'Ekmek ve Kahvaltılık', brandType: 'Ulusal Marka',
+          barcode: '8690004008019', unitLabel: 'kg', defaultSize: 0.4, sizeText: '400 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.98, 'Market D': 1.05 },
+          series: generateSeries(69.90, 30, 0.015, 0.01, 85, null)
+        },
+        // Et ve Tavuk
+        {
+          id: 'p72', name: 'Hindi Salam', brand: 'Polonez', category: 'Et ve Tavuk', brandType: 'Ulusal Marka',
+          barcode: '8690005005019', unitLabel: 'kg', defaultSize: 0.2, sizeText: '200 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.97, 'Market D': 1.04 },
+          series: generateSeries(64.50, 32, 0.017, 0.011, 86, null)
+        },
+        {
+          id: 'p73', name: 'Dana Sosis', brand: 'Aytaç', category: 'Et ve Tavuk', brandType: 'Ulusal Marka',
+          barcode: '8690005006016', unitLabel: 'kg', defaultSize: 0.25, sizeText: '250 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.98, 'Market D': 1.05 },
+          series: generateSeries(89.90, 34, 0.018, 0.012, 87, null)
+        },
+        // Sebze ve Meyve
+        {
+          id: 'p74', name: 'Limon', brand: 'Manav Seçimi', category: 'Sebze ve Meyve', brandType: 'Market Markası',
+          barcode: '8690006006011', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.06, 'Market C': 0.93, 'Market D': 1.04 },
+          series: generateSeries(34.90, 19, 0.045, 0.14, 88, null)
+        },
+        {
+          id: 'p75', name: 'Elma', brand: 'Manav Seçimi', category: 'Sebze ve Meyve', brandType: 'Market Markası',
+          barcode: '8690006007018', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.95, 'Market D': 1.03 },
+          series: generateSeries(32.50, 12, 0.035, 0.08, 89, null)
+        },
+        {
+          id: 'p76', name: 'Havuç', brand: 'Manav Seçimi', category: 'Sebze ve Meyve', brandType: 'Market Markası',
+          barcode: '8690006008015', unitLabel: 'kg', defaultSize: 1, sizeText: '1 kg',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.94, 'Market D': 1.03 },
+          series: generateSeries(24.90, 15, 0.04, 0.09, 90, null)
+        },
+        // İçecekler
+        {
+          id: 'p77', name: 'Doğal Kaynak Suyu (5 L)', brand: 'Saka', category: 'İçecekler', brandType: 'Ulusal Marka',
+          barcode: '8690007006013', unitLabel: 'L', defaultSize: 5, sizeText: '5 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.96, 'Market D': 1.03 },
+          series: generateSeries(28.50, 26, 0.013, 0.008, 91, null)
+        },
+        {
+          id: 'p78', name: '%100 Elma Suyu', brand: 'Dimes', category: 'İçecekler', brandType: 'Ulusal Marka',
+          barcode: '8690007007010', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.97, 'Market D': 1.04 },
+          series: generateSeries(38.90, 31, 0.015, 0.01, 92, null)
+        },
+        {
+          id: 'p79', name: 'Gazlı İçecek (Kola)', brand: 'Pepsi', category: 'İçecekler', brandType: 'Ulusal Marka',
+          barcode: '8690007005023', unitLabel: 'L', defaultSize: 1, sizeText: '1 L',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.96, 'Market D': 1.05 },
+          series: generateSeries(29.90, 33, 0.015, 0.009, 93, null)
+        },
+        // Salça ve Konserve
+        {
+          id: 'p80', name: 'Biber Salçası', brand: 'Öncü', category: 'Salça ve Konserve', brandType: 'Ulusal Marka',
+          barcode: '8690008004014', unitLabel: 'kg', defaultSize: 0.65, sizeText: '650 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.98, 'Market D': 1.03 },
+          series: generateSeries(89.90, 30, 0.016, 0.01, 94, null)
+        },
+        {
+          id: 'p81', name: 'Konserve Mısır', brand: 'SuperFresh', category: 'Salça ve Konserve', brandType: 'Ulusal Marka',
+          barcode: '8690008005011', unitLabel: 'kg', defaultSize: 0.34, sizeText: '340 g',
+          markets: { 'Market A': 1.0, 'Market B': 1.05, 'Market C': 0.97, 'Market D': 1.04 },
+          series: generateSeries(36.90, 27, 0.014, 0.008, 95, null)
+        },
+        // Temizlik
+        {
+          id: 'p82', name: 'Sıvı Bulaşık Deterjanı', brand: 'Fairy', category: 'Temizlik', brandType: 'Ulusal Marka',
+          barcode: '8690009006013', unitLabel: 'L', defaultSize: 0.65, sizeText: '650 ml',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.97, 'Market D': 1.05 },
+          series: generateSeries(69.90, 33, 0.017, 0.011, 96, null)
+        },
+        {
+          id: 'p83', name: 'Sıvı Bulaşık Deterjanı', brand: 'Pril', category: 'Temizlik', brandType: 'Ulusal Marka',
+          barcode: '8690009006020', unitLabel: 'L', defaultSize: 0.675, sizeText: '675 ml',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.98, 'Market D': 1.04 },
+          series: generateSeries(59.90, 30, 0.016, 0.01, 97, null)
+        },
+        {
+          id: 'p84', name: 'Mutfak / Banyo Sprey', brand: 'Cif', category: 'Temizlik', brandType: 'Ulusal Marka',
+          barcode: '8690009007010', unitLabel: 'L', defaultSize: 0.75, sizeText: '750 ml',
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.96, 'Market D': 1.05 },
+          series: generateSeries(64.90, 29, 0.015, 0.01, 98, null)
+        },
+        // Kişisel Bakım ve Kağıt
+        {
+          id: 'p85', name: 'Kağıt Havlu', brand: 'Solo', category: 'Kişisel Bakım ve Kağıt', brandType: 'Ulusal Marka',
+          barcode: '8690010005016', unitLabel: 'rulo', defaultSize: 6, sizeText: "6'lı",
+          markets: { 'Market A': 1.0, 'Market B': 1.04, 'Market C': 0.97, 'Market D': 1.03 },
+          series: generateSeries(84.90, 28, 0.017, 0.012, 99, null)
+        },
+        {
+          id: 'p86', name: 'Sıvı El Sabunu', brand: 'Activex', category: 'Kişisel Bakım ve Kağıt', brandType: 'Ulusal Marka',
+          barcode: '8690010006013', unitLabel: 'L', defaultSize: 0.5, sizeText: '500 ml',
+          markets: { 'Market A': 1.0, 'Market B': 1.03, 'Market C': 0.98, 'Market D': 1.05 },
+          series: generateSeries(54.90, 32, 0.016, 0.011, 100, null)
         }
       ];
 
@@ -771,6 +1241,7 @@
         search: '',
         activeProductId: null,
         chartMode: 'unit', // 'unit' | 'pack'
+        compareIds: [],
         basket: loadBasket()
       };
 
@@ -860,6 +1331,19 @@
         const unitValues = pts.map(pt => pt.price / (getPointSize(product, pt) || 1));
         const packValues = pts.map(pt => pt.price);
 
+        // Son 90 gün (sabit pencere) birim fiyat aralığı — '90G En Düşük' / '90G Zirve' rozeti
+        const cutoff90 = addDays(MAX_DATE, -90);
+        const pts90 = product.series.filter(pt => pt.date >= cutoff90 && pt.date <= MAX_DATE);
+        const units90 = (pts90.length ? pts90 : product.series.slice(-6)).map(pt => pt.price / (getPointSize(product, pt) || 1));
+        const min90Unit = Math.min(...units90);
+        const max90Unit = Math.max(...units90);
+        const latestPt = product.series[product.series.length - 1];
+        const latestUnit90 = latestPt.price / (getPointSize(product, latestPt) || 1);
+        const span90 = max90Unit - min90Unit;
+        const pos90Pct = span90 > 0 ? Math.max(0, Math.min(100, ((latestUnit90 - min90Unit) / span90) * 100)) : 50;
+        const is90Low = span90 > 0 && latestUnit90 <= min90Unit * 1.012;
+        const is90High = span90 > 0 && latestUnit90 >= max90Unit * 0.988;
+
         return {
           product,
           pts,
@@ -877,7 +1361,13 @@
           minUnit: Math.min(...unitValues),
           maxUnit: Math.max(...unitValues),
           minPack: Math.min(...packValues),
-          maxPack: Math.max(...packValues)
+          maxPack: Math.max(...packValues),
+          min90Unit,
+          max90Unit,
+          latestUnit90,
+          pos90Pct,
+          is90Low,
+          is90High
         };
       }
 
@@ -890,6 +1380,8 @@
             if (state.brandName !== 'all' && m.product.brand !== state.brandName) return false;
             if (state.brand !== 'all' && m.product.brandType !== state.brand) return false;
             if (state.shrink === 'shrink' && !m.shrunkInRange) return false;
+            if (state.shrink === 'low90' && !m.is90Low) return false;
+            if (state.shrink === 'high90' && !m.is90High) return false;
             if (q) {
               const hay = `${m.product.brand} ${m.product.name} ${m.product.category} ${m.product.brandType} ${m.product.barcode}`.toLocaleLowerCase('tr-TR');
               if (!hay.includes(q)) return false;
@@ -1079,12 +1571,17 @@
           const shrinkTag = m.shrunkInRange
             ? `<span class="inline-flex items-center gap-0.5 ml-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200" title="${p.shrinkNote || ''}">Gramaj ↓</span>`
             : '';
+          const badge90 = m.is90Low
+            ? `<span class="inline-flex items-center gap-0.5 ml-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200" title="Son 90 gün: ${formatTL(m.min90Unit)} – ${formatTL(m.max90Unit)} /${p.unitLabel}">90G En Düşük</span>`
+            : m.is90High
+              ? `<span class="inline-flex items-center gap-0.5 ml-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200" title="Son 90 gün: ${formatTL(m.min90Unit)} – ${formatTL(m.max90Unit)} /${p.unitLabel}">90G Zirve</span>`
+              : '';
 
           return `<tr class="hover:bg-slate-50/90 transition cursor-pointer product-row" data-pid="${p.id}">
             <td class="py-3.5 pl-5 pr-3">
               <div class="flex items-center flex-wrap gap-y-0.5">
                 <span class="inline-flex items-center mr-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">${p.brand}</span>
-                <span class="font-semibold text-slate-900">${p.name}</span>${shrinkTag}
+                <span class="font-semibold text-slate-900">${p.name}</span>${shrinkTag}${badge90}
               </div>
               <div class="text-[11px] text-slate-500 mt-0.5">${p.sizeText} • ${p.brandType}</div>
             </td>
@@ -1122,6 +1619,11 @@
           const shrinkTag = m.shrunkInRange
             ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Gramaj ↓</span>`
             : '';
+          const badge90 = m.is90Low
+            ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">90G En Düşük</span>`
+            : m.is90High
+              ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200">90G Zirve</span>`
+              : '';
 
           return `<div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3 cursor-pointer product-row active:scale-[0.99] transition" data-pid="${p.id}">
             <div class="flex items-start justify-between gap-2">
@@ -1129,7 +1631,7 @@
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">${p.brand}</span>
                   <span class="font-bold text-slate-900 text-sm">${p.name}</span>
-                  ${shrinkTag}
+                  ${shrinkTag}${badge90}
                 </div>
                 <p class="text-[11px] text-slate-500 mt-0.5">${p.category} • ${p.sizeText} • ${p.brandType}</p>
               </div>
@@ -1194,10 +1696,136 @@
         if (window.lucide) lucide.createIcons();
       }
 
-      function openDetailModal(pid) {
+      const COMPARE_COLORS = [
+        { stroke: '#0d9488', fill: 'rgba(13, 148, 136, 0.08)' },
+        { stroke: '#e11d48', fill: 'rgba(225, 29, 72, 0.06)' },
+        { stroke: '#2563eb', fill: 'rgba(37, 99, 235, 0.06)' },
+        { stroke: '#d97706', fill: 'rgba(217, 119, 6, 0.06)' }
+      ];
+
+      function getSiblingProducts(product) {
+        return RAW_PRODUCTS.filter(x => x.name === product.name && x.id !== product.id);
+      }
+
+      function getComparableGroups() {
+        const groups = {};
+        RAW_PRODUCTS.forEach(p => {
+          if (!groups[p.name]) groups[p.name] = [];
+          groups[p.name].push(p);
+        });
+        return Object.entries(groups)
+          .filter(([, arr]) => arr.length >= 2)
+          .map(([name, arr]) => ({ name, items: arr }));
+      }
+
+      function renderQuickCompareStrip() {
+        const sel = document.getElementById('quickCompareSelect');
+        if (!sel || sel.options.length > 1) return;
+        const groups = getComparableGroups().sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name, 'tr-TR'));
+        groups.forEach(g => {
+          const opt = document.createElement('option');
+          opt.value = g.items[0].id;
+          opt.textContent = `${g.name} (${g.items.length} marka)`;
+          sel.appendChild(opt);
+        });
+        sel.addEventListener('change', (e) => {
+          const firstId = e.target.value;
+          if (!firstId) return;
+          const prod = RAW_PRODUCTS.find(x => x.id === firstId);
+          if (prod) {
+            const sibs = getSiblingProducts(prod).map(s => s.id);
+            openDetailModal(firstId, sibs);
+          }
+          e.target.value = '';
+        });
+      }
+
+      function render90DayRangeCard(m) {
+        const p = m.product;
+        const badge = document.getElementById('modal90Badge');
+        const text = document.getElementById('modal90Text');
+        const fill = document.getElementById('modal90BarFill');
+        const marker = document.getElementById('modal90Marker');
+
+        if (m.is90Low) {
+          badge.textContent = '90 Günün En Düşüğü';
+          badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200';
+          fill.className = 'absolute inset-y-0 left-0 rounded-full bg-emerald-500 transition-all';
+        } else if (m.is90High) {
+          badge.textContent = '90 Günün Zirvesinde';
+          badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border bg-rose-50 text-rose-700 border-rose-200';
+          fill.className = 'absolute inset-y-0 left-0 rounded-full bg-rose-500 transition-all';
+        } else {
+          badge.textContent = 'Normal Aralıkta';
+          badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border bg-slate-100 text-slate-600 border-slate-200';
+          fill.className = 'absolute inset-y-0 left-0 rounded-full bg-teal-500 transition-all';
+        }
+
+        text.textContent = `Güncel: ${formatTL(m.latestUnit90)} / ${p.unitLabel}`;
+        fill.style.width = `${m.pos90Pct.toFixed(1)}%`;
+        marker.style.left = `${m.pos90Pct.toFixed(1)}%`;
+        document.getElementById('modal90MinLabel').textContent = `En düşük: ${formatTL(m.min90Unit)} / ${p.unitLabel}`;
+        document.getElementById('modal90MaxLabel').textContent = `En yüksek: ${formatTL(m.max90Unit)} / ${p.unitLabel}`;
+      }
+
+      function renderCompareControls(product) {
+        const bar = document.getElementById('modalCompareBar');
+        const pills = document.getElementById('modalComparePills');
+        const allBtn = document.getElementById('modalCompareAllBtn');
+        const siblings = getSiblingProducts(product);
+
+        if (siblings.length === 0) {
+          bar.classList.add('hidden');
+          pills.innerHTML = '';
+          return;
+        }
+
+        bar.classList.remove('hidden');
+        const allSelected = siblings.every(s => state.compareIds.includes(s.id));
+        allBtn.textContent = allSelected ? 'Kıyaslamayı Temizle' : 'Tümünü Ekle';
+        allBtn.onclick = () => {
+          state.compareIds = allSelected ? [] : siblings.map(s => s.id);
+          renderCompareControls(product);
+          updateModalChart(computeMetrics(product, state.startDate, state.endDate));
+        };
+
+        const chips = [
+          `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border bg-teal-50 text-teal-800 border-teal-300">
+            <span class="w-2 h-2 rounded-full" style="background:${COMPARE_COLORS[0].stroke}"></span>${product.brand} (Seçili)
+          </span>`
+        ];
+
+        siblings.forEach((sib, idx) => {
+          const active = state.compareIds.includes(sib.id);
+          const color = COMPARE_COLORS[(idx + 1) % COMPARE_COLORS.length].stroke;
+          chips.push(`<button type="button" data-sib-id="${sib.id}"
+            class="compare-sib-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
+            <span class="w-2 h-2 rounded-full" style="background:${active ? color : '#cbd5e1'}"></span>
+            ${sib.brand} (${sib.sizeText})
+          </button>`);
+        });
+
+        pills.innerHTML = chips.join('');
+        pills.querySelectorAll('.compare-sib-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const sid = btn.dataset.sibId;
+            if (state.compareIds.includes(sid)) {
+              state.compareIds = state.compareIds.filter(x => x !== sid);
+            } else {
+              state.compareIds.push(sid);
+            }
+            renderCompareControls(product);
+            updateModalChart(computeMetrics(product, state.startDate, state.endDate));
+          });
+        });
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function openDetailModal(pid, initialCompareIds) {
         const product = RAW_PRODUCTS.find(p => p.id === pid);
         if (!product) return;
         state.activeProductId = pid;
+        state.compareIds = Array.isArray(initialCompareIds) ? [...initialCompareIds] : [];
         const m = computeMetrics(product, state.startDate, state.endDate);
 
         document.getElementById('modalBrandName').textContent = product.brand;
@@ -1227,8 +1855,9 @@
           (m.unitPct > 0.2 ? 'text-rose-600' : m.unitPct < -0.2 ? 'text-emerald-600' : 'text-slate-900');
         document.getElementById('modalPackPct').textContent = `Paket: ${formatPct(m.packPct)}`;
 
+        render90DayRangeCard(m);
+        renderCompareControls(product);
         updateModalChart(m);
-        renderModalMarkets(m);
         updateModalBasketBtn(pid);
 
         document.getElementById('detailModal').classList.remove('hidden');
@@ -1239,15 +1868,21 @@
       function updateModalChart(m) {
         const p = m.product;
         const isUnit = state.chartMode === 'unit';
+        const siblings = getSiblingProducts(p);
+        const activeSiblings = siblings.filter(s => state.compareIds.includes(s.id));
+        const comparedMetrics = [m, ...activeSiblings.map(s => computeMetrics(s, state.startDate, state.endDate))];
+        const isMulti = comparedMetrics.length > 1;
 
         document.getElementById('modeUnitBtn').className = 'px-3 py-1 rounded-lg text-xs font-semibold transition ' +
           (isUnit ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700');
         document.getElementById('modePackBtn').className = 'px-3 py-1 rounded-lg text-xs font-semibold transition ' +
           (!isUnit ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700');
 
-        document.getElementById('modalChartSubtitle').textContent = isUnit
-          ? `Seçili tarih aralığında birim fiyat (₺/${p.unitLabel}) eğrisi`
-          : `Seçili tarih aralığında raf / paket fiyatı (₺) eğrisi`;
+        document.getElementById('modalChartSubtitle').textContent = isMulti
+          ? `${comparedMetrics.length} marka aynı grafikte karşılaştırılıyor (${isUnit ? '₺/' + p.unitLabel : 'paket ₺'})`
+          : isUnit
+            ? `Seçili tarih aralığında birim fiyat (₺/${p.unitLabel}) eğrisi`
+            : `Seçili tarih aralığında raf / paket fiyatı (₺) eğrisi`;
 
         document.getElementById('modalMinMax').textContent = isUnit
           ? `${formatTL(m.minUnit)} / ${formatTL(m.maxUnit)}`
@@ -1257,48 +1892,53 @@
           const d = new Date(pt.date + 'T00:00:00');
           return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
         });
-        const data = m.pts.map(pt => {
-          if (!isUnit) return +pt.price.toFixed(2);
-          return +(pt.price / (getPointSize(p, pt) || 1)).toFixed(2);
-        });
 
-        const pct = isUnit ? m.unitPct : m.packPct;
-        const strokeColor = pct > 0.2 ? '#e11d48' : pct < -0.2 ? '#059669' : '#0d9488';
-        const fillColor = pct > 0.2 ? 'rgba(225, 29, 72, 0.08)' : pct < -0.2 ? 'rgba(5, 150, 105, 0.08)' : 'rgba(13, 148, 136, 0.08)';
+        const datasets = comparedMetrics.map((cm, idx) => {
+          const prod = cm.product;
+          const color = COMPARE_COLORS[idx % COMPARE_COLORS.length];
+          const seriesData = m.pts.map(refPt => {
+            const matched = cm.pts.find(pt => pt.date === refPt.date) || cm.last;
+            if (!isUnit) return +matched.price.toFixed(2);
+            return +(matched.price / (getPointSize(prod, matched) || 1)).toFixed(2);
+          });
+          return {
+            label: `${prod.brand} (${prod.sizeText})`,
+            data: seriesData,
+            borderColor: color.stroke,
+            backgroundColor: color.fill,
+            borderWidth: idx === 0 ? 2.8 : 2.2,
+            borderDash: idx === 0 ? [] : [0],
+            tension: 0.25,
+            fill: !isMulti,
+            pointRadius: isMulti ? 2 : 3,
+            pointHoverRadius: 5,
+            pointBackgroundColor: color.stroke
+          };
+        });
 
         const ctx = document.getElementById('detailChart').getContext('2d');
         if (detailChartInstance) detailChartInstance.destroy();
 
         detailChartInstance = new Chart(ctx, {
           type: 'line',
-          data: {
-            labels,
-            datasets: [{
-              label: isUnit ? `Birim Fiyat (₺/${p.unitLabel})` : 'Paket Fiyatı (₺)',
-              data,
-              borderColor: strokeColor,
-              backgroundColor: fillColor,
-              borderWidth: 2.5,
-              tension: 0.25,
-              fill: true,
-              pointRadius: 3,
-              pointHoverRadius: 5,
-              pointBackgroundColor: strokeColor
-            }]
-          },
+          data: { labels, datasets },
           options: {
             responsive: true,
             maintainAspectRatio: false,
             interaction: { mode: 'index', intersect: false },
             plugins: {
-              legend: { display: false },
+              legend: {
+                display: isMulti,
+                position: 'bottom',
+                labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 11, weight: '600' }, color: '#334155' }
+              },
               tooltip: {
                 backgroundColor: '#0f172a',
                 padding: 10,
                 callbacks: {
                   label: (c) => isUnit
-                    ? ` ${formatTL(c.parsed.y)} / ${p.unitLabel}`
-                    : ` ${formatTL(c.parsed.y)}`
+                    ? ` ${c.dataset.label}: ${formatTL(c.parsed.y)} / ${p.unitLabel}`
+                    : ` ${c.dataset.label}: ${formatTL(c.parsed.y)}`
                 }
               }
             },
@@ -1318,28 +1958,33 @@
             }
           }
         });
-      }
 
-      function renderModalMarkets(m) {
-        const p = m.product;
-        const entries = Object.entries(p.markets).map(([name, mult]) => ({
-          name,
-          price: m.last.price * mult,
-          unit: m.lastUnit * mult
-        })).sort((a, b) => a.price - b.price);
-
-        const minPrice = entries[0].price;
-        document.getElementById('modalMarketsGrid').innerHTML = entries.map(e => {
-          const isBest = Math.abs(e.price - minPrice) < 0.01;
-          return `<div class="rounded-xl p-3 border ${isBest ? 'border-emerald-300 bg-emerald-50/70' : 'border-slate-200 bg-white'}">
-            <div class="flex items-center justify-between gap-1">
-              <span class="text-xs font-bold text-slate-800">${e.name}</span>
-              ${isBest ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white">En Uygun</span>' : ''}
-            </div>
-            <div class="text-sm font-extrabold text-slate-900 mt-1 tabular-nums">${formatTL(e.price)}</div>
-            <div class="text-[11px] text-slate-500 tabular-nums">${formatTL(e.unit)} / ${p.unitLabel}</div>
-          </div>`;
-        }).join('');
+        // Kıyaslama tablosunu güncelle
+        const tblWrap = document.getElementById('modalCompareTableWrap');
+        const tblBody = document.getElementById('modalCompareTableBody');
+        if (!isMulti) {
+          tblWrap.classList.add('hidden');
+          tblBody.innerHTML = '';
+        } else {
+          tblWrap.classList.remove('hidden');
+          tblBody.innerHTML = comparedMetrics.map((cm, idx) => {
+            const prod = cm.product;
+            const color = COMPARE_COLORS[idx % COMPARE_COLORS.length].stroke;
+            const pct = isUnit ? cm.unitPct : cm.packPct;
+            return `<tr class="tabular-nums">
+              <td class="py-2 pr-2 font-bold text-slate-800 flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${color}"></span>
+                <span>${prod.brand} <span class="text-slate-400 font-normal">(${prod.sizeText})</span></span>
+              </td>
+              <td class="py-2 px-2 text-right text-slate-600">${formatTL(isUnit ? cm.firstUnit : cm.first.price)}</td>
+              <td class="py-2 px-2 text-right font-bold text-slate-900">${formatTL(isUnit ? cm.lastUnit : cm.last.price)}</td>
+              <td class="py-2 px-2 text-right text-slate-700">${formatTL(cm.lastUnit)}<span class="text-[10px] text-slate-400">/${prod.unitLabel}</span></td>
+              <td class="py-2 pl-2 text-right">
+                <span class="inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass(pct)}">${formatPct(pct)}</span>
+              </td>
+            </tr>`;
+          }).join('');
+        }
       }
 
       function closeDetailModal() {
@@ -1422,12 +2067,17 @@
         populateBrandDropdown();
         renderRangeControls();
         renderCategoryPills();
+        renderQuickCompareStrip();
         const items = getFilteredMetrics();
         renderKPIs(items);
         renderProductViews(items);
         if (state.activeProductId) {
           const p = RAW_PRODUCTS.find(x => x.id === state.activeProductId);
-          if (p) updateModalChart(computeMetrics(p, state.startDate, state.endDate));
+          if (p) {
+            const cm = computeMetrics(p, state.startDate, state.endDate);
+            render90DayRangeCard(cm);
+            updateModalChart(cm);
+          }
         }
       }
 
